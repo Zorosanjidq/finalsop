@@ -1,0 +1,90 @@
+import prisma from "@/lib/prisma";
+import BigCalendar from "./BigCalender";
+import { adjustScheduleToCurrentWeek } from "@/lib/utils";
+import { Day, TimeSlot } from "@prisma/client";
+
+// Helper function to convert Day enum to JavaScript day number (0-6, where 0 is Sunday)
+const getDayNumber = (day: Day): number => {
+  switch (day) {
+    case Day.MONDAY: return 1;
+    case Day.TUESDAY: return 2;
+    case Day.WEDNESDAY: return 3;
+    case Day.THURSDAY: return 4;
+    case Day.FRIDAY: return 5;
+    default: return 1; // Default to Monday
+  }
+};
+
+// Helper function to convert TimeSlot enum to hours
+const getTimeSlotHours = (timeSlot: TimeSlot): { startHour: number; endHour: number } => {
+  switch (timeSlot) {
+    case TimeSlot.PERIOD_1_8_00_9_00:
+      return { startHour: 8, endHour: 9 };
+    case TimeSlot.PERIOD_2_9_00_10_00:
+      return { startHour: 9, endHour: 10 };
+    case TimeSlot.PERIOD_3_10_00_11_00:
+      return { startHour: 10, endHour: 11 };
+    case TimeSlot.PERIOD_4_11_00_12_00:
+      return { startHour: 11, endHour: 12 };
+    case TimeSlot.LUNCH_12_00_1_00:
+      return { startHour: 12, endHour: 13 };
+    case TimeSlot.PERIOD_5_1_00_2_00:
+      return { startHour: 13, endHour: 14 };
+    case TimeSlot.PERIOD_6_2_00_3_00:
+      return { startHour: 14, endHour: 15 };
+    case TimeSlot.PERIOD_7_3_00_4_00:
+      return { startHour: 15, endHour: 16 };
+    default:
+      return { startHour: 8, endHour: 9 }; // Default to first period
+  }
+};
+
+const BigCalendarContainer = async ({
+  type,
+  id,
+}: {
+  type: "teacherId" | "classId";
+  id: string | number;
+}) => {
+  const dataRes = await prisma.lesson.findMany({
+    where: {
+      ...(type === "teacherId"
+        ? { teacherId: id as string }
+        : { classId: id as number }),
+    },
+  });
+
+  const data = dataRes.map((lesson) => {
+    const dayNumber = getDayNumber(lesson.day);
+    const { startHour, endHour } = getTimeSlotHours(lesson.timeSlot);
+    
+    // Create a date for the current week based on the lesson day
+    const start = new Date();
+    start.setHours(startHour, 0, 0, 0);
+    
+    // Adjust to the correct day of the current week
+    const currentDay = start.getDay();
+    const daysToAdd = dayNumber - currentDay;
+    start.setDate(start.getDate() + daysToAdd);
+    
+    // Create end date by adding 1 hour to start
+    const end = new Date(start);
+    end.setHours(endHour, 0, 0, 0);
+    
+    return {
+      title: lesson.name,
+      start,
+      end,
+    };
+  });
+
+  const schedule = adjustScheduleToCurrentWeek(data);
+
+  return (
+    <div className="">
+      <BigCalendar data={schedule} />
+    </div>
+  );
+};
+
+export default BigCalendarContainer;
