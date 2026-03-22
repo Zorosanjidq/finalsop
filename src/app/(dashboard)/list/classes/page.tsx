@@ -8,7 +8,7 @@ import { Class, Prisma, Teacher } from "@prisma/client";
 import Image from "next/image";
 import { auth } from "@clerk/nextjs/server";
 
-type ClassList = Class & { supervisor: Teacher | null };
+type ClassList = Class & { supervisor: Teacher | null; _count: { students: number } };
 
 const ClassListPage = async ({
   searchParams,
@@ -73,7 +73,7 @@ const renderRow = (item: ClassList) => (
     className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
   >
     <td className="flex items-center gap-4 p-4">{item.name}</td>
-    <td className="hidden md:table-cell">{item.capacity}</td>
+    <td className="hidden md:table-cell">{item.capacity ? `${item._count?.students || 0}/${item.capacity}` : 'N/A'}</td>
     <td className="hidden md:table-cell">{item.name[0]}</td>
     <td className="hidden md:table-cell">
       {item.supervisor ? `${item.supervisor.name} ${item.supervisor.surname}` : "No supervisor"}
@@ -128,6 +128,9 @@ const renderRow = (item: ClassList) => (
       where: query,
       include: {
         supervisor: true,
+        _count: {
+          select: { students: true }
+        }
       },
       take: ITEM_PER_PAGE,
       skip: ITEM_PER_PAGE * (p - 1),

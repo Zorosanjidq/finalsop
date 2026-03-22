@@ -3,6 +3,7 @@
 import { useUser, useClerk } from "@clerk/nextjs";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 const menuItems = [
   {
@@ -110,6 +111,7 @@ const menuItems = [
 const Menu = () => {
   const { user } = useUser();
   const { signOut } = useClerk();
+  const pathname = usePathname();
   
   // Get role from user metadata
   const role = user?.publicMetadata?.role as string;
@@ -127,11 +129,16 @@ const Menu = () => {
           </span>
           {i.items.map((item) => {
             if (role && item.visible.includes(role)) {
+              const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
               return (
                 <Link
                   href={item.href}
                   key={item.label}
-                  className="flex items-center justify-center lg:justify-start gap-4 text-gray-500 py-2 md:px-2 rounded-md hover:bg-lamaSkyLight"
+                  className={`flex items-center justify-center lg:justify-start gap-4 py-2 md:px-2 rounded-md transition-all ${
+                    isActive 
+                      ? "bg-lamaSky text-white font-semibold" 
+                      : "text-gray-500 hover:bg-lamaSkyLight hover:text-gray-700"
+                  }`}
                 >
                   <Image src={item.icon} alt="" width={20} height={20} />
                   <span className="hidden lg:block">{item.label}</span>

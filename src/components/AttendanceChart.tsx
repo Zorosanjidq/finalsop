@@ -18,8 +18,8 @@ const AttendanceChart = ({
   data: { name: string; present: number; absent: number }[];
 }) => {
   return (
-    <ResponsiveContainer width="100%" height="100%" aspect={2}>
-      <BarChart width={500} height={300} data={data} barSize={20}>
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart width={500} height={300} data={data} barSize={20} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
         <XAxis
           dataKey="name"
@@ -27,7 +27,12 @@ const AttendanceChart = ({
           tick={{ fill: "#374151", fontSize: 12 }}
           tickLine={false}
         />
-        <YAxis axisLine={false} tick={{ fill: "#374151", fontSize: 12 }} tickLine={false} />
+        <YAxis 
+          axisLine={false} 
+          tick={{ fill: "#374151", fontSize: 12 }} 
+          tickLine={false}
+          domain={[0, 'dataMax + 10']}
+        />
         <Tooltip
           contentStyle={{ 
             borderRadius: "12px", 
@@ -39,7 +44,7 @@ const AttendanceChart = ({
         <Legend
           align="left"
           verticalAlign="top"
-          wrapperStyle={{ paddingTop: "20px", paddingBottom: "40px" }}
+          wrapperStyle={{ paddingTop: "0px", paddingBottom: "20px" }}
         />
         <Bar
           dataKey="present"

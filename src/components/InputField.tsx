@@ -22,12 +22,12 @@ const InputField = ({
   inputProps,
 }: InputFieldProps) => {
   return (
-    <div className={hidden ? "hidden" : "flex flex-col gap-2 w-full md:w-1/4"}>
+    <div className={hidden ? "hidden" : "flex flex-col gap-2 w-full md:w-full"}>
       <label className="text-xs text-gray-500">{label}</label>
       <input
         type={type}
         {...register(name)}
-        className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
+        className="w-full h-12 px-4 py-3 rounded-md border border-gray-300 text-base focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
         {...inputProps}
         defaultValue={defaultValue}
       />

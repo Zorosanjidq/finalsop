@@ -2,13 +2,14 @@ import FormContainer from "@/components/FormContainer";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
-import StatusToggle from "@/components/StatusToggle";
+import TeacherActions from "@/components/TeacherActions";
 import prisma from "@/lib/prisma";
-import { Class, Prisma, Subject, Teacher } from "@prisma/client";
+import { ITEM_PER_PAGE } from "@/lib/settings";
+import { Class, Prisma, Teacher, Subject } from "@prisma/client";
+import { ArrowUp, ArrowDown, Filter, Plus } from "lucide-react";
+import { auth } from "@clerk/nextjs/server";
 import Image from "next/image";
 import Link from "next/link";
-import { ITEM_PER_PAGE } from "@/lib/settings";
-import { auth } from "@clerk/nextjs/server";
 
 type TeacherList = Teacher & { subjects: Subject[] } & { classes: Class[] };
 
@@ -113,19 +114,7 @@ const TeacherListPage = async ({
         </span>
       </td>
       <td>
-        <div className="flex items-center gap-2">
-          <Link href={`/list/teachers/${item.id}`}>
-            <button className="w-7 h-7 flex items-center justify-center rounded-full bg-lamaSky">
-              <Image src="/view.png" alt="" width={16} height={16} />
-            </button>
-          </Link>
-          {role === "admin" && (
-            <>
-              <FormContainer table="teacher" type="update" data={item} />
-              <StatusToggle teacher={item} />
-            </>
-          )}
-        </div>
+        <TeacherActions teacher={item} />
       </td>
     </tr>
   );
@@ -176,15 +165,15 @@ const TeacherListPage = async ({
       {/* TOP */}
       <div className="flex items-center justify-between">
         <h1 className="hidden md:block text-lg font-semibold">All Teachers</h1>
-        <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
+        <div className="flex items-center gap-4 w-full md:w-auto">
           <TableSearch />
-          <div className="flex items-center gap-4 self-end">
-            <TableSearch />
+          <div className="flex items-center gap-4">
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image src="/filter.png" alt="" width={14} height={14} />
+              <Filter size={14} className="text-white" />
             </button>
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
-              <Image src="/sort.png" alt="" width={14} height={14} />
+              <ArrowUp size={14} className="text-white" />
+              <ArrowDown size={14} className="text-white" />
             </button>
             {role === "admin" && (
               <FormContainer table="teacher" type="create" />

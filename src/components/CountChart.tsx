@@ -27,8 +27,8 @@ const CountChart = ({ boys, girls }: { boys: number; girls: number }) => {
     },
   ];
   return (
-    <div className="relative w-full h-[75%]">
-      <ResponsiveContainer width="100%" height="100%" aspect={1}>
+    <div className="relative w-full h-full">
+      <ResponsiveContainer width="100%" height="100%">
         <RadialBarChart
           cx="50%"
           cy="50%"

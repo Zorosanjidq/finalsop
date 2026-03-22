@@ -8,7 +8,7 @@ import { useFormState } from "react-dom";
 import { createTeacher, updateTeacher } from "@/lib/actions";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 const TeacherForm = ({
   type,
@@ -55,19 +55,25 @@ const TeacherForm = ({
     }
   );
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const router = useRouter();
 
   useEffect(() => {
     if (state.success) {
       console.log("useEffect: Action successful!");
       toast.success(`Teacher ${type === "create" ? "created" : "updated"} successfully!`);
+      setIsSubmitting(false);
       setOpen(false);
       router.refresh();
-    } else if (state.error && state.message) {
-      console.log("useEffect: Action failed:", state.message);
-      toast.error(state.message);
+    } else if (state.error) {
+      console.log("useEffect: Action failed:", state);
+      // Check if there's a message in the state (even if TypeScript doesn't know about it)
+      const errorMessage = (state as any).message || "Failed to create teacher. Please try again.";
+      toast.error(errorMessage);
+      setIsSubmitting(false);
     }
-  }, [state.success, state.error, state.message, type, setOpen, router]);
+  }, [state.success, state.error, type, setOpen, router]);
 
   const onSubmit = async (formData: TeacherSchema) => {
     console.log("=== FORM SUBMISSION START ===");
@@ -78,6 +84,8 @@ const TeacherForm = ({
     console.log("Form errors:", errors);
     console.log("FormAction function:", formAction);
     console.log("Type:", type);
+    
+    setIsSubmitting(true);
     
     // Clean the data before sending to server action
     const cleanData: any = {};
@@ -112,9 +120,10 @@ const TeacherForm = ({
             // Fallback to placeholder if upload fails
             cleanData[key] = "/noAvatar.png";
           }
-        } else if (value instanceof FileList && value.length > 0) {
+        } else if (value && typeof value === 'object' && 'length' in value && value.length > 0) {
+          // Handle FileList-like object (from file input)
           try {
-            console.log("Uploading first image from FileList to Cloudinary via API...");
+            console.log("Uploading first image from file input to Cloudinary via API...");
             const uploadFormData = new FormData();
             uploadFormData.append('file', value[0]);
             uploadFormData.append('folder', 'teachers');
@@ -183,6 +192,7 @@ const TeacherForm = ({
     } catch (error) {
       console.error("Error calling formAction:", error);
       toast.error("Something went wrong");
+      setIsSubmitting(false);
     }
     
     console.log("=== FORM SUBMISSION END ===");
@@ -202,7 +212,7 @@ const TeacherForm = ({
           onSubmit(data);
         }, (errors) => {
           console.log("Form validation errors:", errors);
-          toast.error("Please fix the form errors before submitting");
+          toast.error("Please fix form errors before submitting");
         })(e);
       }}
     >
@@ -215,161 +225,175 @@ const TeacherForm = ({
         />
       )}
       
-      <h1 className="text-xl font-semibold">
-        {type === "create" ? "Create a new faculty" : "Update the faculty"}
+      <h1 className="text-xl font-semibold mb-6">
+        {type === "create" ? "Create a new faculty" : "Update faculty"}
       </h1>
       
-      <span className="text-xs text-gray-400 font-medium">
-        Authentication Information
-      </span>
-      <div className="flex justify-between flex-wrap gap-4">
-        <InputField
-          label="Username"
-          name="username"
-          defaultValue={data?.username}
-          register={register}
-          error={errors?.username}
-        />
-        <InputField
-          label="Email"
-          name="email"
-          defaultValue={data?.email}
-          register={register}
-          error={errors?.email}
-        />
-        <InputField
-          label="Password"
-          name="password"
-          type="password"
-          defaultValue={data?.password || ""}
-          register={register}
-          error={errors.password}
-        />
-        {type === "update" && (
-          <p className="text-xs text-gray-500 mt-1">
-            Leave empty to keep current password
-          </p>
-        )}
+      {/* Authentication Section */}
+      <div className="mt-8 pt-8 border-t border-gray-200">
+        <h2 className="text-lg font-semibold mb-4">Authentication Information</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <InputField
+            label="Username"
+            name="username"
+            defaultValue={data?.username}
+            register={register}
+            error={errors?.username}
+          />
+          <InputField
+            label="Email"
+            name="email"
+            defaultValue={data?.email}
+            register={register}
+            error={errors?.email}
+          />
+          <InputField
+            label="Password"
+            name="password"
+            type="password"
+            defaultValue={data?.password || ""}
+            register={register}
+            error={errors.password}
+          />
+          <div className="text-xs text-gray-500">
+            {type === "update" ? "Leave empty to keep current password" : ""}
+          </div>
+        </div>
       </div>
       
-      <span className="text-xs text-gray-400 font-medium">
-        Personal Information
-      </span>
-      <div className="flex justify-between flex-wrap gap-4">
-        <InputField
-          label="First Name"
-          name="name"
-          defaultValue={data?.name}
-          register={register}
-          error={errors.name}
-        />
-        <InputField
-          label="Last Name"
-          name="surname"
-          defaultValue={data?.surname}
-          register={register}
-          error={errors.surname}
-        />
-        <InputField
-          label="Phone"
-          name="phone"
-          defaultValue={data?.phone}
-          register={register}
-          error={errors.phone}
-        />
-        <InputField
-          label="Address"
-          name="address"
-          defaultValue={data?.address}
-          register={register}
-          error={errors.address}
-        />
-        <div className="flex flex-col gap-2">
-          <label className="text-xs text-gray-500">Professional Bio</label>
-          <textarea
-            className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full h-20 resize-none"
-            placeholder="Tell us about your teaching experience, qualifications, and educational background..."
-            {...register("bio")}
-            defaultValue={data?.bio || ""}
+      {/* Personal Information Section */}
+      <div className="mt-8 pt-8 border-t border-gray-200">
+        <h2 className="text-lg font-semibold mb-4">Personal Information</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <InputField
+            label="First Name"
+            name="name"
+            defaultValue={data?.name}
+            register={register}
+            error={errors.name}
           />
-          {errors.bio && (
-            <p className="text-xs text-red-400">{errors.bio.message}</p>
-          )}
-        </div>
-        <InputField
-          label="Blood Type"
-          name="bloodType"
-          defaultValue={data?.bloodType}
-          register={register}
-          error={errors.bloodType}
-        />
-        <InputField
-          label="Birthday"
-          name="birthday"
-          defaultValue={data?.birthday ? data.birthday.toISOString().split("T")[0] : new Date().toISOString().split("T")[0]}
-          register={register}
-          error={errors.birthday}
-          type="date"
-        />
-        <div className="flex flex-col gap-2">
-          <label className="text-xs text-gray-500">Sex *</label>
-          <select
-            className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm"
-            {...register("sex", { required: "Sex is required" })}
-            defaultValue={data?.sex || "MALE"}
-          >
-            <option value="MALE">Male</option>
-            <option value="FEMALE">Female</option>
-          </select>
-          {errors.sex && (
-            <p className="text-xs text-red-400">{errors.sex.message}</p>
-          )}
-        </div>
-        <div className="flex flex-col gap-2">
-          <label className="text-xs text-gray-500">Employment Status *</label>
-          <select
-            className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm"
-            {...register("status", { required: "Status is required" })}
-            defaultValue={data?.status || "ACTIVE"}
-          >
-            <option value="ACTIVE">Active</option>
-            <option value="RESIGNED">Resigned</option>
-            <option value="ON_LEAVE">On Leave</option>
-          </select>
-          {errors.status && (
-            <p className="text-xs text-red-400">{errors.status.message}</p>
-          )}
-        </div>
-        <div className="flex flex-col gap-2">
-          <label className="text-xs text-gray-500">Upload Image</label>
-          <input
-            type="file"
-            accept="image/*"
-            className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-            {...register("img")}
+          <InputField
+            label="Last Name"
+            name="surname"
+            defaultValue={data?.surname}
+            register={register}
+            error={errors.surname}
           />
-          {data?.img && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Current image:</span>
-              <img 
-                src={data.img} 
-                alt="Current teacher image" 
-                className="w-12 h-12 rounded-full object-cover border-2 border-gray-200"
-              />
-            </div>
-          )}
+          <InputField
+            label="Phone"
+            name="phone"
+            defaultValue={data?.phone}
+            register={register}
+            error={errors.phone}
+          />
+          <InputField
+            label="Address"
+            name="address"
+            defaultValue={data?.address}
+            register={register}
+            error={errors.address}
+          />
+          <InputField
+            label="Blood Type"
+            name="bloodType"
+            defaultValue={data?.bloodType}
+            register={register}
+            error={errors.bloodType}
+          />
+          <InputField
+            label="Birthday"
+            name="birthday"
+            defaultValue={data?.birthday ? data.birthday.toISOString().split("T")[0] : new Date().toISOString().split("T")[0]}
+            register={register}
+            error={errors.birthday}
+            type="date"
+          />
+          <div className="flex flex-col gap-2">
+            <label className="text-xs text-gray-500">Professional Bio</label>
+            <textarea
+              className="w-full h-12 px-4 py-3 rounded-md border border-gray-300 text-base focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors resize-none min-h-[120px]"
+              placeholder="Tell us about your teaching experience, qualifications, and educational background..."
+              {...register("bio")}
+              defaultValue={data?.bio || ""}
+            />
+            {errors.bio && (
+              <p className="text-xs text-red-400">{errors.bio.message}</p>
+            )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <label className="text-xs text-gray-500">Upload Image</label>
+            <input
+              type="file"
+              accept="image/*"
+              className="w-full h-12 px-4 py-3 rounded-md border border-gray-300 text-base focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors file:mr-4 file:py-3 file:px-4 file:rounded-md file:border-0 file:text-base file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+              {...register("img")}
+            />
+            {data?.img && (
+              <div className="flex items-center gap-2 mt-2">
+                <span className="text-xs text-gray-500">Current image:</span>
+                <img 
+                  src={data.img} 
+                  alt="Current teacher image" 
+                  className="w-12 h-12 rounded-full object-cover border-2 border-gray-200"
+                />
+              </div>
+            )}
+          </div>
         </div>
+      </div>
+      
+      {/* Additional Information Section */}
+      <div className="mt-8 pt-8 border-t border-gray-200">
+        <h2 className="text-lg font-semibold mb-4">Additional Information</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="flex flex-col gap-2">
+            <label className="text-xs text-gray-500">Sex *</label>
+            <select
+              className="w-full h-12 px-4 py-3 rounded-md border border-gray-300 text-base focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+              {...register("sex", { required: "Sex is required" })}
+              defaultValue={data?.sex || "MALE"}
+            >
+              <option value="MALE">Male</option>
+              <option value="FEMALE">Female</option>
+            </select>
+            {errors.sex && (
+              <p className="text-xs text-red-400">{errors.sex.message}</p>
+            )}
+          </div>
+          
+          <div className="flex flex-col gap-2">
+            <label className="text-xs text-gray-500">Employment Status *</label>
+            <select
+              className="w-full h-12 px-4 py-3 rounded-md border border-gray-300 text-base focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+              {...register("status", { required: "Status is required" })}
+              defaultValue={data?.status || "ACTIVE"}
+            >
+              <option value="ACTIVE">Active</option>
+              <option value="RESIGNED">Resigned</option>
+              <option value="ON_LEAVE">On Leave</option>
+            </select>
+            {errors.status && (
+              <p className="text-xs text-red-400">{errors.status.message}</p>
+            )}
+          </div>
+        </div>
+      </div>
+      
+      {/* Assignments Section */}
+      <div className="mt-8 pt-8 border-t border-gray-200">
+        <h2 className="text-lg font-semibold mb-4">Assignments</h2>
         
-        <div className="flex flex-col gap-2">
-          <label className="text-xs text-gray-500">Subjects</label>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+        {/* Subjects */}
+        <div className="mb-6">
+          <label className="text-xs text-gray-500 mb-2 block">Subjects</label>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 space-y-2">
             {relatedData?.subjects?.map((subject: { id: number; name: string }) => (
-              <label key={subject.id} className="flex items-center gap-2 text-sm">
+              <label key={subject.id} className="flex items-center gap-2 text-sm p-2 rounded hover:bg-gray-50 cursor-pointer">
                 <input
                   type="checkbox"
                   value={subject.id}
                   {...register("subjects")}
-                  className="rounded"
+                  className="rounded w-4 h-4"
                 />
                 {subject.name}
               </label>
@@ -377,16 +401,17 @@ const TeacherForm = ({
           </div>
         </div>
         
-        <div className="flex flex-col gap-2">
-          <label className="text-xs text-gray-500">Classes (Supervisor)</label>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+        {/* Classes */}
+        <div>
+          <label className="text-xs text-gray-500 mb-2 block">Classes (Supervisor)</label>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 space-y-2">
             {relatedData?.classes?.map((cls: { id: number; name: string }) => (
-              <label key={cls.id} className="flex items-center gap-2 text-sm">
+              <label key={cls.id} className="flex items-center gap-2 text-sm p-2 rounded hover:bg-gray-50 cursor-pointer">
                 <input
                   type="checkbox"
                   value={cls.id}
                   {...register("classes")}
-                  className="rounded"
+                  className="rounded w-4 h-4"
                 />
                 {cls.name}
               </label>
@@ -395,22 +420,43 @@ const TeacherForm = ({
         </div>
       </div>
 
+      {/* Error/Success Messages */}
       {state.error && (
-        <span className="text-red-500 text-sm">
-          {state.message || "Something went wrong! Please check all required fields."}
-        </span>
+        <div className="mt-6 pt-6 border-t border-gray-200">
+          <span className="text-red-500 text-sm">
+            {state.message || "Something went wrong! Please check all required fields."}
+          </span>
+        </div>
       )}
       
       {state.success && (
-        <span className="text-green-500 text-sm">Teacher {type === "create" ? "created" : "updated"} successfully!</span>
+        <div className="mt-6 pt-6 border-t border-gray-200">
+          <span className="text-green-500 text-sm">Teacher {type === "create" ? "created" : "updated"} successfully!</span>
+        </div>
       )}
       
-      <button 
-        type="submit" 
-        className="bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-md font-medium transition-colors"
-      >
-        {type === "create" ? "Create Teacher" : "Update Teacher"}
-      </button>
+      {/* Submit Button - Sticky */}
+      <div className="sticky bottom-0 bg-white border-t border-gray-200 pt-4 mt-6">
+        <div className="max-w-3xl mx-auto">
+          <button 
+            type="submit" 
+            disabled={isSubmitting || state.success}
+            className="bg-blue-500 hover:bg-blue-600 disabled:bg-blue-300 disabled:cursor-not-allowed text-white p-4 py-3 rounded-md font-medium transition-colors w-full md:w-auto h-12 text-base"
+          >
+            {isSubmitting ? (
+              <span className="flex items-center gap-2">
+                <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8 8 0 018 8z"></path>
+                </svg>
+                {type === "create" ? "Creating..." : "Updating..."}
+              </span>
+            ) : (
+              <span>{type === "create" ? "Create Teacher" : "Update Teacher"}</span>
+            )}
+          </button>
+        </div>
+      </div>
     </form>
   );
 };

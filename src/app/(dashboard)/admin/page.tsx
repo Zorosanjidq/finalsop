@@ -24,16 +24,16 @@ const AdminPage = ({
         {/* MIDDLE CHARTS */}
         <div className="flex gap-4 flex-col lg:flex-row">
           {/* COUNT CHART */}
-          <div className="w-full lg:w-1/3 h-[450px]">
+          <div className="w-full lg:w-1/3 h-[350px]">
             <CountChartContainer />
           </div>
           {/* ATTENDANCE CHART */}
-          <div className="w-full lg:w-2/3 h-[450px]">
+          <div className="w-full lg:w-2/3 h-[350px]">
             <AttendanceChartContainer />
           </div>
         </div>
         {/* BOTTOM CHART */}
-        <div className="w-full h-[500px]">
+        <div className="w-full h-[400px]">
           <FinanceChart />
         </div>
       </div>

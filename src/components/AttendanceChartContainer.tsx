@@ -58,12 +58,19 @@ const AttendanceChartContainer = async () => {
   }));
 
   return (
-    <div className="bg-white rounded-lg p-4 h-full">
-      <div className="flex justify-between items-center">
-        <h1 className="text-lg font-semibold">Attendance</h1>
-        <Image src="/moreDark.png" alt="" width={20} height={20} />
+    <div className="bg-white rounded-lg p-4 h-full hover:shadow-md transition-shadow flex flex-col">
+      <div className="flex justify-between items-center mb-2">
+        <h1 className="text-lg font-bold text-gray-800">Weekly Attendance</h1>
+        <Image src="/moreDark.png" alt="" width={20} height={20} className="cursor-pointer hover:opacity-80" />
       </div>
-      <AttendanceChart data={data}/>
+      <div className="flex-1">
+        <AttendanceChart data={data}/>
+      </div>
+      <div className="mt-2 text-center">
+        <p className="text-xs text-gray-500">
+          Average: {Math.round(data.reduce((acc, day) => acc + (day.present / (day.present + day.absent)) * 100, 0) / data.length || 0)}%
+        </p>
+      </div>
     </div>
   );
 };

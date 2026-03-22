@@ -1,14 +1,15 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
-import InputField from "../InputField";
-import { studentSchema, StudentSchema } from "@/lib/formValidationSchemas";
-import { useFormState } from "react-dom";
-import { createStudent, updateStudent } from "@/lib/actions";
-import { useRouter } from "next/navigation";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "react-toastify";
-import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { studentSchema, StudentSchema } from "@/lib/formValidationSchemas";
+import { createStudent, updateStudent } from "@/lib/actions";
+import { useEffect, Dispatch, SetStateAction } from "react";
+import { useFormState } from "react-dom";
+import InputField from "@/components/InputField";
 
 const StudentForm = ({
   type,
@@ -18,9 +19,15 @@ const StudentForm = ({
 }: {
   type: "create" | "update";
   data?: any;
-  setOpen: any;
+  setOpen: Dispatch<SetStateAction<boolean>>;
   relatedData?: any;
 }) => {
+  console.log("=== STUDENT FORM INIT ===");
+  console.log("Form type:", type);
+  console.log("Form data:", data);
+  console.log("Form data ID:", data?.id);
+  console.log("Form data username:", data?.username);
+  console.log("=== STUDENT FORM INIT END ===");
   const {
     register,
     handleSubmit,
@@ -29,6 +36,7 @@ const StudentForm = ({
     resolver: zodResolver(studentSchema),
     mode: "onSubmit",
     defaultValues: {
+      id: data?.id || "",
       username: data?.username || "",
       email: data?.email || "",
       password: data?.password || "",
@@ -58,17 +66,28 @@ const StudentForm = ({
   const router = useRouter();
 
   useEffect(() => {
+    console.log("useEffect triggered - state:", state);
     if (state.success) {
       console.log("useEffect: Action successful!");
       toast.success(`Student ${type === "create" ? "created" : "updated"} successfully!`);
       setOpen(false);
       router.refresh();
+    } else if (state.error) {
+      console.log("useEffect: Action failed with error:", state);
+      // Check if there's a message in the state (even if TypeScript doesn't know about it)
+      const errorMessage = (state as any).message || "Failed to create student. Please try again.";
+      console.log("Error message being displayed:", errorMessage);
+      toast.error(errorMessage);
     }
-  }, [state.success, type, setOpen, router]);
+  }, [state.success, state.error, type, setOpen, router]);
 
   const onSubmit = async (formData: any) => {
     console.log("=== STUDENT FORM SUBMISSION START ===");
     console.log("Form data:", formData);
+    console.log("Form data type:", typeof formData);
+    console.log("Form data keys:", Object.keys(formData));
+    console.log("Form data ID:", formData.id);
+    console.log("Form data username:", formData.username);
 
     // Convert Date objects to strings for Server Actions and handle File objects
     const cleanData: any = {};
@@ -150,6 +169,18 @@ const StudentForm = ({
     }
 
     console.log("Clean data for Server Action:", cleanData);
+    console.log("Clean data type:", typeof cleanData);
+    console.log("Clean data keys:", Object.keys(cleanData));
+    
+    // Validate required fields before sending
+    const requiredFields = ['username', 'name', 'surname', 'address', 'bloodType', 'sex', 'gradeId', 'classId'];
+    const missingFields = requiredFields.filter(field => !cleanData[field]);
+    
+    if (missingFields.length > 0) {
+      console.error("Missing required fields:", missingFields);
+      toast.error(`Missing required fields: ${missingFields.join(', ')}`);
+      return;
+    }
 
     try {
       console.log("Calling formAction...");
@@ -171,27 +202,17 @@ const StudentForm = ({
   return (
     <form 
       className="flex flex-col gap-8" 
-      onSubmit={(e) => {
-        e.preventDefault();
-        console.log("Student Form submit event fired!");
-        console.log("Form errors:", errors);
-        console.log("Form is valid:", Object.keys(errors).length === 0);
-        
-        handleSubmit((data) => {
-          console.log("Student handleSubmit callback called with data:", data);
-          onSubmit(data);
-        }, (errors) => {
-          console.log("Student Form validation errors:", errors);
-          toast.error("Please fix the form errors before submitting");
-        })(e);
-      }}
+      onSubmit={handleSubmit((data) => {
+        console.log("Student handleSubmit callback called with data:", data);
+        onSubmit(data);
+      })}
     >
       {/* Hidden ID field for updates */}
       {type === "update" && data?.id && (
         <input
           type="hidden"
           {...register("id")}
-          value={data.id}
+          defaultValue={data.id}
         />
       )}
       
@@ -317,52 +338,52 @@ const StudentForm = ({
               {...register("img")}
             />
           </div>
-          <div className="flex flex-col gap-2">
-            <label className="text-xs text-gray-500">Grade Level</label>
-            <select
-              className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
-              {...register("gradeId")}
-              defaultValue={data?.gradeId}
-            >
-              <option value="">Select a grade level</option>
-              {grades.map((grade: { id: number; level: number }) => (
-                <option value={grade.id} key={grade.id}>
-                  Grade {grade.level}
-                </option>
-              ))}
-            </select>
-            {errors.gradeId?.message && (
-              <p className="text-xs text-red-400">
-                {errors.gradeId.message.toString()}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-col gap-2">
-            <label className="text-xs text-gray-500">Class/Section</label>
-            <select
-              className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
-              {...register("classId")}
-              defaultValue={data?.classId}
-            >
-              <option value="">Select a class/section</option>
-              {classes.map(
-                (classItem: {
-                  id: number;
-                  name: string;
-                  capacity: number;
-                  _count: { students: number };
-                }) => (
-                  <option value={classItem.id} key={classItem.id}>
-                    {classItem.name} ({classItem._count.students}/{classItem.capacity} students)
+        </div>
+
+        <div className="mt-6 pt-6 border-t border-gray-200">
+          <h2 className="text-lg font-semibold mb-3">Academic Information</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2">
+              <label className="text-xs text-gray-500">Grade Level</label>
+              <select
+                className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
+                {...register("gradeId")}
+                defaultValue={data?.gradeId}
+              >
+                <option value="">Select a grade level</option>
+                {relatedData?.grades?.map((grade: { id: number; level: number }) => (
+                  <option value={grade.id} key={grade.id}>
+                    Grade {grade.level}
                   </option>
-                )
+                )) || []}
+              </select>
+              {errors.gradeId?.message && (
+                <p className="text-xs text-red-400">
+                  {errors.gradeId.message.toString()}
+                </p>
               )}
-            </select>
-            {errors.classId?.message && (
-              <p className="text-xs text-red-400">
-                {errors.classId.message.toString()}
-              </p>
-            )}
+            </div>
+            
+            <div className="flex flex-col gap-2">
+              <label className="text-xs text-gray-500">Class</label>
+              <select
+                className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
+                {...register("classId")}
+                defaultValue={data?.classId}
+              >
+                <option value="">Select a class</option>
+                {relatedData?.classes?.map((cls: { id: number; name: string; capacity?: number; _count: { students: number } }) => (
+                  <option value={cls.id} key={cls.id}>
+                    {cls.name} ({cls._count.students}/{cls.capacity || 'N/A'})
+                  </option>
+                )) || []}
+              </select>
+              {errors.classId?.message && (
+                <p className="text-xs text-red-400">
+                  {errors.classId.message.toString()}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 

@@ -10,9 +10,9 @@ export type SubjectSchema = z.infer<typeof subjectSchema>;
 
 export const classSchema = z.object({
   id: z.coerce.number().optional(),
-  name: z.string().min(1, { message: "Subject name is required!" }),
-  capacity: z.coerce.number().min(1, { message: "Capacity name is required!" }),
-  gradeId: z.coerce.number().min(1, { message: "Grade name is required!" }),
+  name: z.string().min(1, { message: "Class name is required!" }),
+  capacity: z.coerce.number().min(1, { message: "Capacity is required!" }),
+  gradeId: z.coerce.number().min(1, { message: "Grade is required!" }),
   supervisorId: z.coerce.string().optional(),
 });
 
@@ -59,7 +59,7 @@ export const teacherSchema = z.object({
     .or(z.literal("")),
   phone: z.string().optional(),
   address: z.string(),
-  img: z.union([z.string(), z.instanceof(File), z.instanceof(FileList)]).optional(),
+  img: z.union([z.string(), z.instanceof(File), z.any()]).optional(),
   bio: z.string().optional(), // Professional bio field
   bloodType: z.string().min(1, { message: "Blood Type is required!" }),
   birthday: z.coerce.date({ message: "Birthday is required!" }),
@@ -91,7 +91,7 @@ export const studentSchema = z.object({
     .or(z.literal("")),
   phone: z.string().optional(),
   address: z.string(),
-  img: z.union([z.string(), z.instanceof(File), z.instanceof(FileList)]).optional(),
+  img: z.union([z.string(), z.instanceof(File), z.any()]).optional(),
   bloodType: z.string().min(1, { message: "Blood Type is required!" }),
   birthday: z.coerce.date({ message: "Birthday is required!" }),
   sex: z.enum(["MALE", "FEMALE"], { message: "Sex is required!" }),

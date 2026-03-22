@@ -16,6 +16,22 @@ import { clerkClient } from "@clerk/nextjs/server";
 
 type CurrentState = { success: boolean; error: boolean; message?: string };
 
+export const getStudentRelatedData = async () => {
+  try {
+    const studentGrades = await prisma.grade.findMany({
+      select: { id: true, level: true },
+    });
+    const studentClasses = await prisma.class.findMany({
+      include: { _count: { select: { students: true } } },
+    });
+    
+    return { classes: studentClasses, grades: studentGrades };
+  } catch (error) {
+    console.error("Error fetching student related data:", error);
+    return { classes: [], grades: [] };
+  }
+};
+
 export const createSubject = async (
   currentState: CurrentState,
   data: SubjectSchema
@@ -95,7 +111,12 @@ export const createClass = async (
   try {
     console.log("Creating Prisma class...");
     await prisma.class.create({
-      data,
+      data: {
+        name: data.name,
+        capacity: data.capacity,
+        gradeId: data.gradeId,
+        supervisorId: data.supervisorId || undefined,
+      },
     });
     console.log("Prisma class created successfully");
 
@@ -303,7 +324,7 @@ export const createTeacher = async (
 
     // revalidatePath("/list/teachers");
     console.log("=== CREATE TEACHER SERVER ACTION END ===");
-    return { success: true, error: false };
+    return { success: true, error: false, message: "Teacher created successfully" };
   } catch (err: any) {
     console.log("=== CREATE TEACHER ERROR ===");
     console.log("Error:", err);
@@ -350,105 +371,156 @@ export const updateTeacher = async (
 ) => {
   console.log("=== UPDATE TEACHER SERVER ACTION START ===");
   console.log("Received data:", data);
+  console.log("Data type:", typeof data);
+  console.log("Data keys:", Object.keys(data));
   
   if (!data.id) {
     console.log("No teacher ID provided");
     return { success: false, error: true, message: "Teacher ID is required" };
   }
-  
+
   try {
-    // First check if the teacher exists in Prisma
-    const existingTeacher = await prisma.teacher.findUnique({
+    // Get current teacher data to compare what changed
+    console.log("Looking for teacher with ID:", data.id);
+    const currentTeacher = await prisma.teacher.findUnique({
       where: { id: data.id },
-      include: { subjects: true }
+      include: { subjects: true, classes: true }
     });
-    
-    if (!existingTeacher) {
-      console.log("Teacher not found in Prisma:", data.id);
+
+    if (!currentTeacher) {
+      console.log("Teacher not found with ID:", data.id);
       return { success: false, error: true, message: "Teacher not found" };
     }
-    
-    console.log("Found existing teacher:", existingTeacher);
-    
-    // Handle image update - delete old Cloudinary image if new one is provided
-    if (data.img && data.img !== existingTeacher.img && existingTeacher.img) {
-      try {
-        const { isCloudinaryUrl, extractPublicIdFromUrl, deleteImageFromCloudinary } = await import("./cloudinary");
-        
-        if (isCloudinaryUrl(existingTeacher.img)) {
-          const publicId = extractPublicIdFromUrl(existingTeacher.img);
-          if (publicId) {
-            console.log("Deleting old teacher image from Cloudinary:", publicId);
-            await deleteImageFromCloudinary(publicId);
-            console.log("Old teacher image deleted successfully");
-          }
-        }
-      } catch (error) {
-        console.error("Error deleting old teacher image:", error);
-        // Continue with update even if image deletion fails
-      }
+
+    console.log("Current teacher data:", currentTeacher);
+
+    // Prepare update data - only include fields that actually changed
+    const clerkUpdateData: any = {};
+    const prismaUpdateData: any = {};
+
+    // Check each field and only include if it changed
+    if (data.username !== currentTeacher.username) {
+      console.log("Username changed from", currentTeacher.username, "to", data.username);
+      clerkUpdateData.username = data.username;
+      prismaUpdateData.username = data.username;
     }
-    
-    // Check if the ID looks like a Clerk user ID (starts with "user_")
-    const isClerkUserId = data.id.startsWith("user_");
-    
-    if (isClerkUserId) {
-      console.log("Updating Clerk user:", data.id);
-      try {
-        const user = await clerkClient.users.updateUser(data.id, {
-          username: data.username,
-          ...(data.password && data.password !== "" && { password: data.password }),
-          firstName: data.name,
-          lastName: data.surname,
-        });
-        console.log("Clerk user updated successfully");
-      } catch (clerkError: any) {
-        console.log("Clerk update failed:", clerkError);
-        // Continue with Prisma update even if Clerk fails
-      }
+
+    if (data.name !== currentTeacher.name) {
+      console.log("Name changed from", currentTeacher.name, "to", data.name);
+      clerkUpdateData.firstName = data.name;
+      prismaUpdateData.name = data.name;
+    }
+
+    if (data.surname !== currentTeacher.surname) {
+      console.log("Surname changed from", currentTeacher.surname, "to", data.surname);
+      clerkUpdateData.lastName = data.surname;
+      prismaUpdateData.surname = data.surname;
+    }
+
+    // Only update password if provided and not empty
+    if (data.password && data.password.trim() !== "") {
+      console.log("Password provided for update");
+      clerkUpdateData.password = data.password;
+      prismaUpdateData.password = data.password;
+    }
+
+    // Update other fields only if they changed
+    if (data.email !== currentTeacher.email) {
+      console.log("Email changed from", currentTeacher.email, "to", data.email);
+      prismaUpdateData.email = data.email || null;
+    }
+
+    if (data.phone !== currentTeacher.phone) {
+      console.log("Phone changed from", currentTeacher.phone, "to", data.phone);
+      prismaUpdateData.phone = data.phone || null;
+    }
+
+    if (data.address !== currentTeacher.address) {
+      console.log("Address changed from", currentTeacher.address, "to", data.address);
+      prismaUpdateData.address = data.address;
+    }
+
+    if (data.bio !== currentTeacher.bio) {
+      console.log("Bio changed from", currentTeacher.bio, "to", data.bio);
+      prismaUpdateData.bio = data.bio || null;
+    }
+
+    if (data.bloodType !== currentTeacher.bloodType) {
+      console.log("BloodType changed from", currentTeacher.bloodType, "to", data.bloodType);
+      prismaUpdateData.bloodType = data.bloodType;
+    }
+
+    if (data.sex !== currentTeacher.sex) {
+      console.log("Sex changed from", currentTeacher.sex, "to", data.sex);
+      prismaUpdateData.sex = data.sex;
+    }
+
+    if (data.status !== currentTeacher.status) {
+      console.log("Status changed from", currentTeacher.status, "to", data.status);
+      prismaUpdateData.status = data.status;
+    }
+
+    if (new Date(data.birthday).getTime() !== new Date(currentTeacher.birthday).getTime()) {
+      console.log("Birthday changed from", currentTeacher.birthday, "to", data.birthday);
+      prismaUpdateData.birthday = new Date(data.birthday);
+    }
+
+    // Handle subjects update (compare arrays)
+    const currentSubjectIds = currentTeacher.subjects.map((s: any) => s.id);
+    const newSubjectIds = data.subjects?.map((s: any) => parseInt(s)) || [];
+    if (JSON.stringify(currentSubjectIds.sort()) !== JSON.stringify(newSubjectIds.sort())) {
+      console.log("Subjects changed from", currentSubjectIds, "to", newSubjectIds);
+      prismaUpdateData.subjects = {
+        set: newSubjectIds.map((id: any) => ({ id })),
+      };
+    }
+
+    // Handle classes update (compare arrays)
+    const currentClassIds = currentTeacher.classes.map((c: any) => c.id);
+    const newClassIds = data.classes?.map((c: any) => parseInt(c)) || [];
+    if (JSON.stringify(currentClassIds.sort()) !== JSON.stringify(newClassIds.sort())) {
+      console.log("Classes changed from", currentClassIds, "to", newClassIds);
+      prismaUpdateData.classes = {
+        set: newClassIds.map((id: any) => ({ id })),
+      };
+    }
+
+    // Handle image update
+    if (typeof data.img === 'string' && data.img !== currentTeacher.img) {
+      console.log("Image changed from", currentTeacher.img, "to", data.img);
+      prismaUpdateData.img = data.img;
+    }
+
+    console.log("Clerk update data:", clerkUpdateData);
+    console.log("Prisma update data:", prismaUpdateData);
+
+    // Update Clerk user if there are changes and it's a Clerk user ID
+    if (Object.keys(clerkUpdateData).length > 0 && data.id.startsWith("user_")) {
+      console.log("Updating Clerk user...");
+      await clerkClient.users.updateUser(data.id, clerkUpdateData);
+      console.log("Clerk user updated successfully");
+    }
+
+    // Update Prisma teacher if there are changes
+    if (Object.keys(prismaUpdateData).length > 0) {
+      console.log("Updating Prisma teacher...");
+      await prisma.teacher.update({
+        where: { id: data.id },
+        data: prismaUpdateData,
+      });
+      console.log("Prisma teacher updated successfully");
     } else {
-      console.log("ID is not a Clerk user ID, skipping Clerk update");
+      console.log("No changes detected in teacher data");
     }
-
-    console.log("Updating Prisma teacher...");
-    const updateData: any = {
-      username: data.username,
-      name: data.name,
-      surname: data.surname,
-      email: data.email || null,
-      phone: data.phone || null,
-      address: data.address,
-      img: typeof data.img === 'string' ? data.img : null,
-      bio: data.bio || null, // Professional bio field
-      bloodType: data.bloodType,
-      sex: data.sex,
-      status: data.status,
-      birthday: new Date(data.birthday),
-      subjects: {
-        set: data.subjects?.map((subjectId: string) => ({
-          id: parseInt(subjectId),
-        })) || [],
-      },
-      classes: {
-        set: data.classes?.map((classId: string) => ({
-          id: parseInt(classId),
-        })) || [],
-      },
-    };
-
-    await prisma.teacher.update({
-      where: {
-        id: data.id,
-      },
-      data: updateData,
-    });
-    console.log("Prisma teacher updated successfully");
 
     console.log("=== UPDATE TEACHER SERVER ACTION END ===");
-    return { success: true, error: false };
+    return { success: true, error: false, message: "Teacher updated successfully" };
   } catch (err: any) {
     console.log("=== UPDATE TEACHER ERROR ===");
     console.log("Error:", err);
+    console.log("Error type:", typeof err);
+    console.log("Error message:", err.message);
+    console.log("Error code:", err.code);
     
     // Handle specific Prisma errors
     if (err.code === 'P2002') {
@@ -470,13 +542,8 @@ export const updateTeacher = async (
       return { success: false, error: true, message: errorMessages };
     }
     
-    // Handle user not found error
-    if (err.code === 'P2025') {
-      return { success: false, error: true, message: "Teacher not found" };
-    }
-    
     console.log("=== UPDATE TEACHER ERROR END ===");
-    return { success: false, error: true, message: "Failed to update teacher. Please try again." };
+    return { success: false, error: true, message: `Failed to update teacher: ${err.message || 'Unknown error'}` };
   }
 };
 
@@ -624,7 +691,7 @@ export const createStudent = async (
         birthday: new Date(data.birthday), // Convert string to Date object for Prisma
         gradeId: data.gradeId,
         classId: data.classId,
-        parentId: "temp-parent-id", // Temporary placeholder since parentId is required
+        parentId: data.parentId || null, // Make parentId optional
       },
     });
     console.log("Prisma student created successfully");
@@ -676,44 +743,265 @@ export const updateStudent = async (
   currentState: CurrentState,
   data: StudentSchema
 ) => {
+  console.log("=== UPDATE STUDENT SERVER ACTION START ===");
+  console.log("Received data:", data);
+  console.log("Data type:", typeof data);
+  console.log("Data keys:", Object.keys(data));
+  
   if (!data.id) {
-    return { success: false, error: true };
+    console.log("No student ID provided");
+    return { success: false, error: true, message: "Student ID is required" };
   }
+
   try {
-    const user = await clerkClient.users.updateUser(data.id, {
-      username: data.username,
-      ...(data.password !== "" && { password: data.password }),
-      firstName: data.name,
-      lastName: data.surname,
+    // Get current student data to compare what changed
+    console.log("Looking for student with ID:", data.id);
+    const currentStudent = await prisma.student.findUnique({
+      where: { id: data.id },
+      include: { class: true, grade: true }
     });
 
-    await prisma.student.update({
+    if (!currentStudent) {
+      console.log("Student not found with ID:", data.id);
+      // Let's check what students exist
+      const allStudents = await prisma.student.findMany({
+        select: { id: true, username: true, name: true }
+      });
+      console.log("All students in database:", allStudents);
+      return { success: false, error: true, message: "Student not found" };
+    }
+
+    console.log("Current student data:", currentStudent);
+
+    // Prepare update data - only include fields that actually changed
+    const clerkUpdateData: any = {};
+    const prismaUpdateData: any = {};
+
+    // Check each field and only include if it changed
+    if (data.username !== currentStudent.username) {
+      console.log("Username changed from", currentStudent.username, "to", data.username);
+      clerkUpdateData.username = data.username;
+      prismaUpdateData.username = data.username;
+    }
+
+    if (data.name !== currentStudent.name) {
+      console.log("Name changed from", currentStudent.name, "to", data.name);
+      clerkUpdateData.firstName = data.name;
+      prismaUpdateData.name = data.name;
+    }
+
+    if (data.surname !== currentStudent.surname) {
+      console.log("Surname changed from", currentStudent.surname, "to", data.surname);
+      clerkUpdateData.lastName = data.surname;
+      prismaUpdateData.surname = data.surname;
+    }
+
+    // Only update password if provided and not empty
+    if (data.password && data.password.trim() !== "") {
+      console.log("Password provided for update");
+      clerkUpdateData.password = data.password;
+      prismaUpdateData.password = data.password;
+    }
+
+    // Update other fields only if they changed
+    if (data.email !== currentStudent.email) {
+      console.log("Email changed from", currentStudent.email, "to", data.email);
+      prismaUpdateData.email = data.email || null;
+    }
+
+    if (data.phone !== currentStudent.phone) {
+      console.log("Phone changed from", currentStudent.phone, "to", data.phone);
+      prismaUpdateData.phone = data.phone || null;
+    }
+
+    if (data.address !== currentStudent.address) {
+      console.log("Address changed from", currentStudent.address, "to", data.address);
+      prismaUpdateData.address = data.address;
+    }
+
+    if (data.bloodType !== currentStudent.bloodType) {
+      console.log("BloodType changed from", currentStudent.bloodType, "to", data.bloodType);
+      prismaUpdateData.bloodType = data.bloodType;
+    }
+
+    if (data.sex !== currentStudent.sex) {
+      console.log("Sex changed from", currentStudent.sex, "to", data.sex);
+      prismaUpdateData.sex = data.sex;
+    }
+
+    if (data.status !== currentStudent.status) {
+      console.log("Status changed from", currentStudent.status, "to", data.status);
+      prismaUpdateData.status = data.status;
+    }
+
+    if (new Date(data.birthday).getTime() !== new Date(currentStudent.birthday).getTime()) {
+      console.log("Birthday changed from", currentStudent.birthday, "to", data.birthday);
+      prismaUpdateData.birthday = new Date(data.birthday);
+    }
+
+    if (data.gradeId !== currentStudent.gradeId) {
+      console.log("GradeId changed from", currentStudent.gradeId, "to", data.gradeId);
+      prismaUpdateData.gradeId = data.gradeId;
+    }
+
+    if (data.classId !== currentStudent.classId) {
+      console.log("ClassId changed from", currentStudent.classId, "to", data.classId);
+      prismaUpdateData.classId = data.classId;
+    }
+
+    // Handle image update
+    if (typeof data.img === 'string' && data.img !== currentStudent.img) {
+      console.log("Image changed from", currentStudent.img, "to", data.img);
+      prismaUpdateData.img = data.img;
+    }
+
+    console.log("Clerk update data:", clerkUpdateData);
+    console.log("Prisma update data:", prismaUpdateData);
+
+    // Update Clerk user if there are changes
+    if (Object.keys(clerkUpdateData).length > 0) {
+      console.log("Updating Clerk user...");
+      await clerkClient.users.updateUser(data.id, clerkUpdateData);
+      console.log("Clerk user updated successfully");
+    }
+
+    // Update Prisma student if there are changes
+    if (Object.keys(prismaUpdateData).length > 0) {
+      console.log("Updating Prisma student...");
+      await prisma.student.update({
+        where: { id: data.id },
+        data: prismaUpdateData,
+      });
+      console.log("Prisma student updated successfully");
+    } else {
+      console.log("No changes detected in student data");
+    }
+
+    console.log("=== UPDATE STUDENT SERVER ACTION END ===");
+    return { success: true, error: false, message: "Student updated successfully" };
+  } catch (err: any) {
+    console.log("=== UPDATE STUDENT ERROR ===");
+    console.log("Error:", err);
+    console.log("Error type:", typeof err);
+    console.log("Error message:", err.message);
+    console.log("Error code:", err.code);
+    
+    // Handle specific Prisma errors
+    if (err.code === 'P2002') {
+      const target = err.meta?.target;
+      let errorMessage = "A record with this ";
+      if (Array.isArray(target)) {
+        errorMessage += target.join(" and ") + " already exists";
+      } else {
+        errorMessage += "value already exists";
+      }
+      console.log("Prisma constraint error:", errorMessage);
+      return { success: false, error: true, message: errorMessage };
+    }
+    
+    // Handle specific Clerk errors
+    if (err.clerkError && err.errors) {
+      const errorMessages = err.errors.map((e: any) => e.message).join(", ");
+      console.log("Clerk error messages:", errorMessages);
+      return { success: false, error: true, message: errorMessages };
+    }
+    
+    console.log("=== UPDATE STUDENT ERROR END ===");
+    return { success: false, error: true, message: `Failed to update student: ${err.message || 'Unknown error'}` };
+  }
+};
+
+export const cleanupOldStudents = async () => {
+  console.log("=== CLEANUP OLD STUDENTS START ===");
+  
+  try {
+    // Get all students with username-based IDs (old format)
+    const oldStudents = await prisma.student.findMany({
       where: {
-        id: data.id,
+        id: {
+          startsWith: "student"
+        }
       },
-      data: {
-        ...(data.password !== "" && { password: data.password }),
-        username: data.username,
-        name: data.name,
-        surname: data.surname,
-        email: data.email || null,
-        phone: data.phone || null,
-        address: data.address,
-        img: typeof data.img === 'string' ? data.img : null,
-        bloodType: data.bloodType,
-        sex: data.sex,
-        status: data.status,
-        birthday: data.birthday,
-        gradeId: data.gradeId,
-        classId: data.classId,
-        parentId: data.parentId || undefined,
-      },
+      select: { id: true, username: true }
     });
-    // revalidatePath("/list/students");
-    return { success: true, error: false };
-  } catch (err) {
-    console.log(err);
-    return { success: false, error: true };
+
+    console.log("Found old students:", oldStudents);
+
+    if (oldStudents.length === 0) {
+      console.log("No old students found");
+      return { success: true, message: "No old students to clean up", deletedCount: 0 };
+    }
+
+    const oldStudentIds = oldStudents.map(s => s.id);
+    console.log("Old student IDs to delete:", oldStudentIds);
+
+    // Delete related records in correct order to avoid foreign key constraints
+    
+    // 1. Delete attendance records
+    let attendanceDeleted = 0;
+    try {
+      const attendanceDelete = await prisma.attendance.deleteMany({
+        where: {
+          studentId: {
+            in: oldStudentIds
+          }
+        }
+      });
+      attendanceDeleted = attendanceDelete.count;
+      console.log("Deleted attendance records:", attendanceDeleted);
+    } catch (err) {
+      console.log("No attendance table or no attendance records to delete");
+    }
+
+    // 2. Delete exam results
+    let resultsDeleted = 0;
+    try {
+      const resultDelete = await prisma.result.deleteMany({
+        where: {
+          studentId: {
+            in: oldStudentIds
+          }
+        }
+      });
+      resultsDeleted = resultDelete.count;
+      console.log("Deleted result records:", resultsDeleted);
+    } catch (err) {
+      console.log("No result table or no result records to delete");
+    }
+
+    // 3. Finally delete the students
+    const studentDelete = await prisma.student.deleteMany({
+      where: {
+        id: {
+          in: oldStudentIds
+        }
+      }
+    });
+    console.log("Deleted student records:", studentDelete.count);
+
+    console.log("=== CLEANUP OLD STUDENTS END ===");
+    
+    return { 
+      success: true, 
+      message: `Successfully cleaned up ${studentDelete.count} old students and their related records`,
+      deletedCount: studentDelete.count,
+      details: {
+        attendance: attendanceDeleted,
+        results: resultsDeleted,
+        students: studentDelete.count
+      }
+    };
+
+  } catch (error: any) {
+    console.log("=== CLEANUP ERROR ===");
+    console.log("Error:", error);
+    console.log("=== CLEANUP ERROR END ===");
+    
+    return { 
+      success: false, 
+      message: `Failed to cleanup old students: ${error.message}`,
+      error: error.message
+    };
   }
 };
 
@@ -955,7 +1243,7 @@ export const createEvent = async (
   data: FormData
 ) => {
   console.log("=== CREATE EVENT SERVER ACTION START ===");
-  console.log("Form data:", Object.fromEntries(data.entries()));
+  console.log("Form data received");
   
   const title = data.get("title") as string;
   const description = data.get("description") as string;
@@ -1057,7 +1345,7 @@ export const createAnnouncement = async (
   data: FormData
 ) => {
   console.log("=== CREATE ANNOUNCEMENT SERVER ACTION START ===");
-  console.log("Form data:", Object.fromEntries(data.entries()));
+  console.log("Form data received");
   
   const title = data.get("title") as string;
   const description = data.get("description") as string;
