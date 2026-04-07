@@ -35,7 +35,7 @@ const LessonForm = ({
       subjectId: data?.subjectId || "",
       classId: data?.classId || "",
       teacherId: data?.teacherId || "",
-    }
+    },
   });
 
   const [state, formAction] = useFormState(
@@ -43,7 +43,7 @@ const LessonForm = ({
     {
       success: false,
       error: false,
-    }
+    },
   );
 
   const router = useRouter();
@@ -59,7 +59,7 @@ const LessonForm = ({
   const onSubmit = (formData: any) => {
     console.log("=== LESSON FORM SUBMISSION START ===");
     console.log("Form data:", formData);
-    
+
     try {
       console.log("Calling formAction...");
       formAction(formData);
@@ -67,32 +67,35 @@ const LessonForm = ({
     } catch (error) {
       console.error("Error calling formAction:", error);
     }
-    
+
     console.log("=== LESSON FORM SUBMISSION END ===");
   };
 
-  const { teachers, classes, subjects } = relatedData;
+  const { teachers = [], classes = [], subjects = [] } = relatedData || {};
 
   return (
-    <form 
-      className="flex flex-col gap-8" 
+    <form
+      className="flex flex-col gap-8"
       onSubmit={(e) => {
         e.preventDefault();
         console.log("Lesson Form submit event fired!");
         console.log("Form errors:", errors);
         console.log("Form is valid:", Object.keys(errors).length === 0);
-        
-        handleSubmit((data) => {
-          console.log("Lesson handleSubmit callback called with data:", data);
-          onSubmit(data);
-        }, (errors) => {
-          console.log("Lesson Form validation errors:", errors);
-          toast.error("Please fix the form errors before submitting");
-        })(e);
+
+        handleSubmit(
+          (data) => {
+            console.log("Lesson handleSubmit callback called with data:", data);
+            onSubmit(data);
+          },
+          (errors) => {
+            console.log("Lesson Form validation errors:", errors);
+            toast.error("Please fix the form errors before submitting");
+          },
+        )(e);
       }}
     >
       <h1 className="text-xl font-semibold">
-        {type === "create" ? "Create a new lecture" : "Update the lecture"}
+        {type === "create" ? "Create a new Lesson" : "Update the Lesson"}
       </h1>
 
       <div className="flex justify-between flex-wrap gap-4">
@@ -162,13 +165,11 @@ const LessonForm = ({
             defaultValue={data?.subjectId}
           >
             <option value="">Select a subject</option>
-            {subjects.map(
-              (subject: { id: number; name: string }) => (
-                <option value={subject.id} key={subject.id}>
-                  {subject.name}
-                </option>
-              )
-            )}
+            {subjects.map((subject: { id: number; name: string }) => (
+              <option value={subject.id} key={subject.id}>
+                {subject.name}
+              </option>
+            ))}
           </select>
           {errors.subjectId?.message && (
             <p className="text-xs text-red-400">
@@ -184,13 +185,11 @@ const LessonForm = ({
             defaultValue={data?.classId}
           >
             <option value="">Select a class</option>
-            {classes.map(
-              (classItem: { id: number; name: string }) => (
-                <option value={classItem.id} key={classItem.id}>
-                  {classItem.name}
-                </option>
-              )
-            )}
+            {classes.map((classItem: { id: number; name: string }) => (
+              <option value={classItem.id} key={classItem.id}>
+                {classItem.name}
+              </option>
+            ))}
           </select>
           {errors.classId?.message && (
             <p className="text-xs text-red-400">
@@ -211,7 +210,7 @@ const LessonForm = ({
                 <option value={teacher.id} key={teacher.id}>
                   {teacher.name + " " + teacher.surname}
                 </option>
-              )
+              ),
             )}
           </select>
           {errors.teacherId?.message && (
@@ -222,14 +221,21 @@ const LessonForm = ({
         </div>
       </div>
       {state.error && (
-        <span className="text-red-500 text-sm">Something went wrong! Please check all required fields.</span>
+        <span className="text-red-500 text-sm">
+          Something went wrong! Please check all required fields.
+        </span>
       )}
-      
+
       {state.success && (
-        <span className="text-green-500 text-sm">Lesson {type === "create" ? "created" : "updated"} successfully!</span>
+        <span className="text-green-500 text-sm">
+          Lesson {type === "create" ? "created" : "updated"} successfully!
+        </span>
       )}
-      
-      <button type="submit" className="bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-md font-medium transition-colors">
+
+      <button
+        type="submit"
+        className="bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-md font-medium transition-colors"
+      >
         {type === "create" ? "Create Lesson" : "Update Lesson"}
       </button>
     </form>

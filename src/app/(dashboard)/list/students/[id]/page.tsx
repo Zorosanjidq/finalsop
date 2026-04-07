@@ -5,7 +5,7 @@ import Performance from "@/components/Performance";
 import StudentAttendanceCard from "@/components/StudentAttendanceCard";
 import prisma from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
-import { Class, Student } from "@prisma/client";
+import { Class, Grade, Student } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,11 +22,13 @@ const SingleStudentPage = async ({
   const student:
     | (Student & {
         class: Class & { _count: { lessons: number } };
+        grade: Grade;
       })
     | null = await prisma.student.findUnique({
     where: { id },
     include: {
       class: { include: { _count: { select: { lessons: true } } } },
+      grade: true,
     },
   });
 
@@ -48,7 +50,7 @@ const SingleStudentPage = async ({
                 alt=""
                 width={144}
                 height={144}
-                style={{ width: 'auto', height: 'auto' }}
+                style={{ width: "auto", height: "auto" }}
                 className="w-36 h-36 rounded-full object-cover"
               />
             </div>
@@ -112,7 +114,7 @@ const SingleStudentPage = async ({
               />
               <div className="">
                 <h1 className="text-xl font-semibold">
-                  {student.class?.name?.charAt(0) ?? "N/A"}th
+                  {student.grade?.level ?? "N/A"}th
                 </h1>
                 <span className="text-sm text-gray-400">Grade</span>
               </div>
@@ -143,7 +145,9 @@ const SingleStudentPage = async ({
                 className="w-6 h-6"
               />
               <div className="">
-                <h1 className="text-xl font-semibold">{student.class?.name ?? "N/A"}</h1>
+                <h1 className="text-xl font-semibold">
+                  {student.class?.name ?? "N/A"}
+                </h1>
                 <span className="text-sm text-gray-400">Class</span>
               </div>
             </div>

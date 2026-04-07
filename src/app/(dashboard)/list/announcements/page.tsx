@@ -8,7 +8,6 @@ import { Announcement, Class, Prisma } from "@prisma/client";
 import Image from "next/image";
 import { auth } from "@clerk/nextjs/server";
 
-
 type AnnouncementList = Announcement & { class: Class };
 const AnnouncementListPage = async ({
   searchParams,
@@ -16,12 +15,12 @@ const AnnouncementListPage = async ({
   searchParams: { [key: string]: string | undefined };
 }) => {
   console.log("=== ANNOUNCEMENTS PAGE LOADED ===");
-  
+
   const { sessionClaims, userId } = auth();
-  
+
   // Get role using same logic as exams page
   let role = (sessionClaims?.metadata as { role?: string })?.role;
-  
+
   // If not found in sessionClaims, try getting from user directly
   if (!role && userId) {
     try {
@@ -32,10 +31,27 @@ const AnnouncementListPage = async ({
       console.log("Error getting user role:", error);
     }
   }
-  
+
   console.log("Announcements page - role:", role); // Debug log
-  const currentUserId = userId;
-  
+
+  // Get mapped teacher ID for teachers, otherwise use Clerk user ID
+  let currentUserId = userId;
+  if (role === "teacher") {
+    const userTeacherMapping: Record<string, string> = {
+      user_3Bw6VhLLa9tP5iEBzDqCkAfD5dN: "teacher1", // Rajesh Sharma
+      user_3BwSZAVCwuuV9AGqSqkGTclCIvi: "teacher2", // Priya Natarajan
+      user_2GHI789RST: "teacher3", // David Joseph
+      user_2JKL012OPQ: "teacher4", // Anita Reddy
+      user_2MNO345LMN: "teacher5", // Vikram Patel
+      user_2PQR678STU: "teacher6", // Lakshmi Kumar
+      user_2VWX901VWX: "teacher7", // Ramesh Singh
+    };
+    const mappedId = userTeacherMapping[userId!] || null;
+    currentUserId = mappedId || userId;
+  }
+
+  console.log("Announcements page - mapped currentUserId:", currentUserId); // Debug log
+
   const columns = [
     {
       header: "Title",
@@ -59,7 +75,7 @@ const AnnouncementListPage = async ({
         ]
       : []),
   ];
-  
+
   const renderRow = (item: AnnouncementList) => (
     <tr
       key={item.id}

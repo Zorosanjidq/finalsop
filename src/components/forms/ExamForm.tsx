@@ -146,11 +146,26 @@ const ExamForm = ({
             defaultValue={data?.lessonId}
           >
             <option value="">Select a lesson</option>
-            {lessons.map((lesson: { id: number; name: string }) => (
-              <option value={lesson.id} key={lesson.id}>
-                {lesson.name}
-              </option>
-            ))}
+            {(() => {
+              // Deduplicate lessons by subject + class combination
+              const uniqueLessons = lessons
+                ? Array.from(
+                    new Map(
+                      lessons.map((lesson: any) => [
+                        `${lesson.subject?.name || "Unknown"}-${lesson.class?.name || "Unknown"}`,
+                        lesson,
+                      ]),
+                    ).values(),
+                  )
+                : [];
+
+              return uniqueLessons.map((lesson: any) => (
+                <option value={lesson.id} key={lesson.id}>
+                  {lesson.subject?.name || "Unknown Subject"} -{" "}
+                  {lesson.class?.name || "Unknown Class"}
+                </option>
+              ));
+            })()}
           </select>
           {errors.lessonId?.message && (
             <p className="text-xs text-red-400">

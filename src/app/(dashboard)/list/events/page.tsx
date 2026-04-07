@@ -34,7 +34,24 @@ const EventListPage = async ({
   }
 
   console.log("Events page - role:", role); // Debug log
-  const currentUserId = userId;
+
+  // Get mapped teacher ID for teachers, otherwise use Clerk user ID
+  let currentUserId = userId;
+  if (role === "teacher") {
+    const userTeacherMapping: Record<string, string> = {
+      user_3Bw6VhLLa9tP5iEBzDqCkAfD5dN: "teacher1", // Rajesh Sharma
+      user_3BwSZAVCwuuV9AGqSqkGTclCIvi: "teacher2", // Priya Natarajan
+      user_2GHI789RST: "teacher3", // David Joseph
+      user_2JKL012OPQ: "teacher4", // Anita Reddy
+      user_2MNO345LMN: "teacher5", // Vikram Patel
+      user_2PQR678STU: "teacher6", // Lakshmi Kumar
+      user_2VWX901VWX: "teacher7", // Ramesh Singh
+    };
+    const mappedId = userTeacherMapping[userId!] || null;
+    currentUserId = mappedId || userId;
+  }
+
+  console.log("Events page - mapped currentUserId:", currentUserId); // Debug log
 
   const columns = [
     {
@@ -137,7 +154,7 @@ const EventListPage = async ({
     case "teacher":
       query.OR = [
         { class: { lessons: { some: { teacherId: currentUserId! } } } },
-      { classId: null },
+        { classId: null },
       ];
       break;
     case "student":

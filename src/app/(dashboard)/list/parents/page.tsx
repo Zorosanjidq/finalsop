@@ -2,12 +2,12 @@ import FormContainer from "@/components/FormContainer";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
 import TableSearch from "@/components/TableSearch";
+import { auth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import { ITEM_PER_PAGE } from "@/lib/settings";
 import { Parent, Prisma, Student } from "@prisma/client";
 import Image from "next/image";
-
-import { auth } from "@clerk/nextjs/server";
+import { Trash2 } from "lucide-react";
 
 type ParentList = Parent & { students: Student[] };
 
@@ -17,8 +17,27 @@ const ParentListPage = async ({
   searchParams: { [key: string]: string | undefined };
 }) => {
 
-const { sessionClaims } = auth();
-const role = (sessionClaims?.metadata as { role?: string })?.role;
+const { userId, sessionClaims } = auth();
+  
+  // Get role the same way as middleware - try sessionClaims first, then publicMetadata
+  let role = (sessionClaims?.metadata as { role?: string })?.role;
+  
+  // If not found in sessionClaims, try getting from user directly (like middleware)
+  if (!role && userId) {
+    try {
+      const { clerkClient } = await import("@clerk/nextjs/server");
+      const user = await clerkClient.users.getUser(userId);
+      role = user.publicMetadata.role as string;
+    } catch (error) {
+      console.log("Error getting user role:", error);
+    }
+  }
+
+console.log("=== PARENTS PAGE DEBUG ===");
+console.log("Session claims:", sessionClaims);
+console.log("Role:", role);
+console.log("Is admin:", role === "admin");
+console.log("=== PARENTS PAGE DEBUG END ===");
 
 
 const columns = [
@@ -113,6 +132,9 @@ const renderRow = (item: ParentList) => (
     }),
     prisma.parent.count({ where: query }),
   ]);
+
+  console.log("=== ABOUT TO RENDER BUTTONS ===");
+  console.log("Role check for admin button:", role === "admin");
 
   return (
     <div className="bg-white p-4 rounded-md flex-1 m-4 mt-0">

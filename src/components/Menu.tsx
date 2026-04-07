@@ -4,6 +4,7 @@ import { useUser, useClerk } from "@clerk/nextjs";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BookOpen, FileText } from "lucide-react";
 
 const menuItems = [
   {
@@ -34,7 +35,7 @@ const menuItems = [
         visible: ["admin", "teacher"],
       },
       {
-        icon: "/subject.png",
+        icon: <BookOpen size={20} />,
         label: "Subjects",
         href: "/list/subjects",
         visible: ["admin"],
@@ -64,7 +65,7 @@ const menuItems = [
         visible: ["admin", "teacher", "student", "parent"],
       },
       {
-        icon: "/result.png",
+        icon: <FileText size={20} />,
         label: "Results",
         href: "/list/results",
         visible: ["admin", "teacher", "student", "parent"],
@@ -124,7 +125,7 @@ const Menu = () => {
     <div className="mt-4 text-sm">
       {menuItems.map((i) => (
         <div className="flex flex-col gap-2" key={i.title}>
-          <span className="hidden lg:block text-gray-400 font-light my-4">
+          <span className="hidden lg:block text-slate-600 font-semibold text-xs uppercase tracking-wider my-4">
             {i.title}
           </span>
           {i.items.map((item) => {
@@ -134,13 +135,19 @@ const Menu = () => {
                 <Link
                   href={item.href}
                   key={item.label}
-                  className={`flex items-center justify-center lg:justify-start gap-4 py-2 md:px-2 rounded-md transition-all ${
+                  className={`flex items-center justify-center lg:justify-start gap-3 py-3 px-3 rounded-lg transition-all duration-300 ${
                     isActive 
-                      ? "bg-lamaSky text-white font-semibold" 
-                      : "text-gray-500 hover:bg-lamaSkyLight hover:text-gray-700"
+                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold shadow-lg border border-blue-400" 
+                      : "text-slate-600 hover:bg-gradient-to-r hover:from-slate-100 hover:to-slate-200 hover:text-slate-900 hover:shadow-md"
                   }`}
                 >
-                  <Image src={item.icon} alt="" width={20} height={20} />
+                  {typeof item.icon === 'string' ? (
+                    <Image src={item.icon} alt="" width={20} height={20} className={isActive ? "filter brightness-0 invert" : ""} />
+                  ) : (
+                    <div className={isActive ? "filter brightness-0 invert" : ""}>
+                      {item.icon}
+                    </div>
+                  )}
                   <span className="hidden lg:block">{item.label}</span>
                 </Link>
               );
@@ -150,11 +157,10 @@ const Menu = () => {
       ))}
       
       {/* Logout Button - Separate from menuItems */}
-      <div className="flex flex-col gap-2">
-       
+      <div className="flex flex-col gap-2 mt-6 pt-4 border-t border-slate-200">
         <button
           onClick={handleLogout}
-          className="flex items-center justify-center lg:justify-start gap-4 text-gray-500 py-2 md:px-2 rounded-md hover:bg-lamaSkyLight w-full lg:w-auto"
+          className="flex items-center justify-center lg:justify-start gap-3 text-slate-600 py-3 px-3 rounded-lg hover:bg-red-50 hover:text-red-600 transition-all duration-200"
         >
           <Image src="/logout.png" alt="" width={20} height={20} />
           <span className="hidden lg:block">Logout</span>

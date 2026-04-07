@@ -10,6 +10,7 @@ import { ArrowUp, ArrowDown, Filter, Plus } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 import Image from "next/image";
 import Link from "next/link";
+import TeacherFormButton from "@/components/TeacherFormButton";
 
 type TeacherList = Teacher & { subjects: Subject[] } & { classes: Class[] };
 
@@ -19,10 +20,10 @@ const TeacherListPage = async ({
   searchParams: { [key: string]: string | undefined };
 }) => {
   const { userId, sessionClaims } = auth();
-  
+
   // Get role the same way as middleware - try sessionClaims first, then publicMetadata
   let role = (sessionClaims?.metadata as { role?: string })?.role;
-  
+
   // If not found in sessionClaims, try getting from user directly (like middleware)
   if (!role && userId) {
     try {
@@ -33,9 +34,17 @@ const TeacherListPage = async ({
       console.log("Error getting user role:", error);
     }
   }
-  
+
   console.log("Teachers page - role:", role);
+  console.log("Teachers page - userId:", userId);
+  console.log("Teachers page - timestamp:", new Date().toISOString());
   console.log("Teachers page - sessionClaims:", sessionClaims);
+  console.log(
+    "DEBUG: About to render button - role:",
+    role,
+    "== admin?",
+    role === "admin",
+  );
   const columns = [
     {
       header: "Info",
@@ -105,11 +114,15 @@ const TeacherListPage = async ({
       <td className="hidden md:table-cell">{item.phone}</td>
       <td className="hidden md:table-cell">{item.address}</td>
       <td className="hidden md:table-cell">
-        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-          item.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
-          item.status === 'RESIGNED' ? 'bg-red-100 text-red-800' :
-          'bg-yellow-100 text-yellow-800'
-        }`}>
+        <span
+          className={`px-2 py-1 rounded-full text-xs font-medium ${
+            item.status === "ACTIVE"
+              ? "bg-green-100 text-green-800"
+              : item.status === "RESIGNED"
+                ? "bg-red-100 text-red-800"
+                : "bg-yellow-100 text-yellow-800"
+          }`}
+        >
           {item.status}
         </span>
       </td>
@@ -173,11 +186,8 @@ const TeacherListPage = async ({
             </button>
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
               <ArrowUp size={14} className="text-white" />
-              <ArrowDown size={14} className="text-white" />
             </button>
-            {role === "admin" && (
-              <FormContainer table="teacher" type="create" />
-            )}
+            <TeacherFormButton />
           </div>
         </div>
       </div>

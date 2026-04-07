@@ -7,6 +7,10 @@ import { ITEM_PER_PAGE } from "@/lib/settings";
 import { Class, Exam, Prisma, Subject, Teacher } from "@prisma/client";
 import Image from "next/image";
 import { auth } from "@clerk/nextjs/server";
+import {
+  getTeacherIdFromClerkUserId,
+  getStudentIdFromClerkUserId,
+} from "@/lib/userMapping";
 
 type ExamList = Exam & {
   lesson: {
@@ -22,12 +26,12 @@ const ExamListPage = async ({
   searchParams: { [key: string]: string | undefined };
 }) => {
   console.log("=== EXAMS PAGE LOADED ===");
-  
+
   const { sessionClaims, userId } = auth();
-  
+
   // Get role using same logic as middleware
   let role = (sessionClaims?.metadata as { role?: string })?.role;
-  
+
   // If not found in sessionClaims, try getting from user directly
   if (!role && userId) {
     try {
@@ -38,75 +42,104 @@ const ExamListPage = async ({
       console.log("Error getting user role:", error);
     }
   }
-  
+
   console.log("Exams page - role:", role); // Debug log
-  const currentUserId = userId;
+  console.log("Exams page - raw userId:", userId); // Debug log
 
+  // Get mapped teacher ID for teachers, student ID for students
+  let currentUserId = userId;
+  if (role === "teacher") {
+    currentUserId = getTeacherIdFromClerkUserId(userId!) || userId;
+  } else if (role === "student") {
+    currentUserId = getStudentIdFromClerkUserId(userId!) || userId;
+  }
 
-const columns = [
-  {
-    header: "Subject Name",
-    accessor: "name",
-  },
-  {
-    header: "Class",
-    accessor: "class",
-  },
-  {
-    header: "Teacher",
-    accessor: "teacher",
-    className: "hidden md:table-cell",
-  },
-  {
-    header: "Date",
-    accessor: "date",
-    className: "hidden md:table-cell",
-  },
-  ...(role === "admin" || role === "teacher"
-    ? [
-        {
-          header: "Actions",
-          accessor: "action",
-        },
-      ]
-    : []),
-];
+  console.log("Exams page - final currentUserId for filtering:", currentUserId); // Debug log
 
-const renderRow = (item: ExamList) => (
-  <tr
-    key={item.id}
-    className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
-  >
-    <td className="flex items-center gap-4 p-4">
-      <div>
-        <div className="font-medium">{item.lesson?.subject?.name ?? "N/A"}</div>
-        <div className="text-xs text-gray-500">{item.title}</div>
-      </div>
-    </td>
-    <td>{item.lesson?.class?.name ?? "N/A"}</td>
-    <td className="hidden md:table-cell">
-      <div>
-        <div>{item.lesson?.teacher?.name + " " + (item.lesson?.teacher?.surname ?? "")}</div>
-        <div className="text-xs text-gray-500">
-          {new Intl.DateTimeFormat("en-US", {
-            dateStyle: 'short',
-            timeStyle: 'short'
-          }).format(new Date(item.startTime))}
+  const columns = [
+    {
+      header: "Info",
+      accessor: "info",
+    },
+    {
+      header: "Class",
+      accessor: "class",
+      className: "hidden md:table-cell",
+    },
+    {
+      header: "Teacher",
+      accessor: "teacher",
+      className: "hidden lg:table-cell",
+    },
+    {
+      header: "Start Time",
+      accessor: "startTime",
+      className: "hidden md:table-cell",
+    },
+    {
+      header: "End Time",
+      accessor: "endTime",
+      className: "hidden lg:table-cell",
+    },
+    ...(role === "admin" || role === "teacher"
+      ? [
+          {
+            header: "Actions",
+            accessor: "action",
+          },
+        ]
+      : []),
+  ];
+
+  const renderRow = (item: ExamList) => (
+    <tr
+      key={item.id}
+      className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
+    >
+      <td className="flex items-center gap-4 p-4">
+        <div className="flex flex-col">
+          <h3 className="font-semibold">{item.title}</h3>
+          <p className="text-xs text-gray-500">
+            {item.lesson?.subject?.name ?? "N/A"}
+          </p>
         </div>
-      </div>
-    </td>
-    <td>
-      <div className="flex items-center gap-2">
-        {(role === "admin" || role === "teacher") && (
-          <>
-            <FormContainer table="exam" type="update" data={item} />
-            <FormContainer table="exam" type="delete" id={item.id} />
-          </>
-        )}
-      </div>
-    </td>
-  </tr>
-);
+      </td>
+      <td className="hidden md:table-cell">
+        {item.lesson?.class?.name ?? "N/A"}
+      </td>
+      <td className="hidden lg:table-cell">
+        <div>
+          <div>
+            {item.lesson?.teacher?.name +
+              " " +
+              (item.lesson?.teacher?.surname ?? "")}
+          </div>
+        </div>
+      </td>
+      <td className="hidden md:table-cell">
+        {new Intl.DateTimeFormat("en-US", {
+          dateStyle: "short",
+          timeStyle: "short",
+        }).format(new Date(item.startTime))}
+      </td>
+      <td className="hidden lg:table-cell">
+        {new Intl.DateTimeFormat("en-US", {
+          dateStyle: "short",
+          timeStyle: "short",
+        }).format(new Date(item.endTime))}
+      </td>
+      <td>
+        <div className="flex items-center gap-2">
+          {(role === "admin" || role === "teacher") && (
+            <>
+              <FormContainer table="exam" type="update" data={item} />
+              <FormContainer table="exam" type="delete" id={item.id} />
+            </>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
 
   const { page, ...queryParams } = searchParams;
 

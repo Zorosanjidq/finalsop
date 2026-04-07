@@ -79,7 +79,7 @@ const StudentForm = ({
       console.log("Error message being displayed:", errorMessage);
       toast.error(errorMessage);
     }
-  }, [state.success, state.error, type, setOpen, router]);
+  }, [state, type, setOpen, router]);
 
   const onSubmit = async (formData: any) => {
     console.log("=== STUDENT FORM SUBMISSION START ===");
@@ -201,7 +201,7 @@ const StudentForm = ({
 
   return (
     <form 
-      className="flex flex-col gap-8" 
+      className="flex flex-col gap-4 max-w-6xl mx-auto" 
       onSubmit={handleSubmit((data) => {
         console.log("Student handleSubmit callback called with data:", data);
         onSubmit(data);
@@ -216,24 +216,26 @@ const StudentForm = ({
         />
       )}
       
-      <h1 className="text-xl font-semibold">
+      <h1 className="text-2xl font-bold text-gray-900 mb-6">
         {type === "create" ? "Create a new student" : "Update the student"}
       </h1>
       
-      <span className="text-xs text-gray-400 font-medium">
-        Authentication Information
-      </span>
-      <div className="flex justify-between flex-wrap gap-4">
+      {/* Section 1: Authentication */}
+      <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+        <h2 className="text-lg font-semibold text-gray-900 mb-6">Authentication Information</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <InputField
             label="Username"
             name="username"
             defaultValue={data?.username}
             register={register}
             error={errors?.username}
+            inputProps={{ required: true }}
           />
           <InputField
             label="Email"
             name="email"
+            type="email"
             defaultValue={data?.email}
             register={register}
             error={errors?.email}
@@ -245,24 +247,25 @@ const StudentForm = ({
             defaultValue={data?.password}
             register={register}
             error={errors.password}
+            inputProps={{ required: type === "create" }}
           />
-          {type === "update" && (
-            <p className="text-xs text-gray-500 mt-1">
-              Leave empty to keep current password
-            </p>
-          )}
         </div>
+        {type === "update" && (
+          <p className="text-sm text-gray-600 italic mt-2">Leave password empty to keep current password</p>
+        )}
+      </div>
         
-        <span className="text-xs text-gray-400 font-medium">
-          Personal Information
-        </span>
-        <div className="flex justify-between flex-wrap gap-4">
+      {/* Section 2: Personal Information */}
+      <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">Personal Information</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <InputField
             label="First Name"
             name="name"
             defaultValue={data?.name}
             register={register}
             error={errors.name}
+            inputProps={{ required: true }}
           />
           <InputField
             label="Last Name"
@@ -270,6 +273,7 @@ const StudentForm = ({
             defaultValue={data?.surname}
             register={register}
             error={errors.surname}
+            inputProps={{ required: true }}
           />
           <InputField
             label="Phone"
@@ -277,6 +281,7 @@ const StudentForm = ({
             defaultValue={data?.phone}
             register={register}
             error={errors.phone}
+            inputProps={{ required: true }}
           />
           <InputField
             label="Address"
@@ -284,6 +289,7 @@ const StudentForm = ({
             defaultValue={data?.address}
             register={register}
             error={errors.address}
+            inputProps={{ required: true }}
           />
           <InputField
             label="Blood Type"
@@ -299,11 +305,12 @@ const StudentForm = ({
             register={register}
             error={errors.birthday}
             type="date"
+            inputProps={{ required: true }}
           />
           <div className="flex flex-col gap-2">
-            <label className="text-xs text-gray-500">Sex *</label>
+            <label className="text-sm font-medium text-gray-800">Sex *</label>
             <select
-              className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
+              className="w-full h-12 px-4 py-3 rounded-lg border border-gray-400 text-gray-900 bg-white focus:border-gray-900 focus:ring-1 focus:ring-gray-900 transition-all duration-200 text-base"
               {...register("sex", { required: "Sex is required" })}
               defaultValue={data?.sex || "MALE"}
             >
@@ -311,13 +318,13 @@ const StudentForm = ({
               <option value="FEMALE">Female</option>
             </select>
             {errors.sex && (
-              <p className="text-xs text-red-400">{errors.sex.message}</p>
+              <p className="text-xs text-red-500 font-medium">{errors.sex.message}</p>
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <label className="text-xs text-gray-500">Academic Status *</label>
+            <label className="text-sm font-medium text-gray-800">Academic Status *</label>
             <select
-              className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
+              className="w-full h-12 px-4 py-3 rounded-lg border border-gray-400 text-gray-900 bg-white focus:border-gray-900 focus:ring-1 focus:ring-gray-900 transition-all duration-200 text-base"
               {...register("status", { required: "Status is required" })}
               defaultValue={data?.status || "ACTIVE"}
             >
@@ -326,83 +333,95 @@ const StudentForm = ({
               <option value="RECEIVED_TC">Received TC</option>
             </select>
             {errors.status && (
-              <p className="text-xs text-red-400">{errors.status.message}</p>
+              <p className="text-xs text-red-500 font-medium">{errors.status.message}</p>
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <label className="text-xs text-gray-500">Upload Image</label>
+            <label className="text-sm font-medium text-gray-800">Profile Image</label>
             <input
               type="file"
               accept="image/*"
-              className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+              className="w-full h-12 px-4 py-3 rounded-lg border border-gray-400 text-gray-900 bg-white focus:border-gray-900 focus:ring-1 focus:ring-gray-900 transition-all duration-200 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
               {...register("img")}
             />
           </div>
         </div>
+      </div>
 
-        <div className="mt-6 pt-6 border-t border-gray-200">
-          <h2 className="text-lg font-semibold mb-3">Academic Information</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-2">
-              <label className="text-xs text-gray-500">Grade Level</label>
-              <select
-                className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
-                {...register("gradeId")}
-                defaultValue={data?.gradeId}
-              >
-                <option value="">Select a grade level</option>
-                {relatedData?.grades?.map((grade: { id: number; level: number }) => (
-                  <option value={grade.id} key={grade.id}>
-                    Grade {grade.level}
-                  </option>
-                )) || []}
-              </select>
-              {errors.gradeId?.message && (
-                <p className="text-xs text-red-400">
-                  {errors.gradeId.message.toString()}
-                </p>
-              )}
-            </div>
-            
-            <div className="flex flex-col gap-2">
-              <label className="text-xs text-gray-500">Class</label>
-              <select
-                className="ring-[1.5px] ring-gray-300 p-2 rounded-md text-sm w-full"
-                {...register("classId")}
-                defaultValue={data?.classId}
-              >
-                <option value="">Select a class</option>
-                {relatedData?.classes?.map((cls: { id: number; name: string; capacity?: number; _count: { students: number } }) => (
-                  <option value={cls.id} key={cls.id}>
-                    {cls.name} ({cls._count.students}/{cls.capacity || 'N/A'})
-                  </option>
-                )) || []}
-              </select>
-              {errors.classId?.message && (
-                <p className="text-xs text-red-400">
-                  {errors.classId.message.toString()}
-                </p>
-              )}
-            </div>
+      {/* Section 3: Academic Information */}
+      <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-gray-900 mb-6">Academic Information</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-medium text-gray-800">Grade Level *</label>
+            <select
+              className="w-full h-12 px-4 py-3 rounded-lg border border-gray-400 text-gray-900 bg-white focus:border-gray-900 focus:ring-1 focus:ring-gray-900 transition-all duration-200 text-base"
+              {...register("gradeId")}
+              defaultValue={data?.gradeId}
+            >
+              <option value="">Select a grade level</option>
+              {relatedData?.grades?.map((grade: { id: number; level: number }) => (
+                <option value={grade.id} key={grade.id}>
+                  Grade {grade.level}
+                </option>
+              )) || []}
+            </select>
+            {errors.gradeId?.message && (
+              <p className="text-xs text-red-500 font-medium">
+                {errors.gradeId.message.toString()}
+              </p>
+            )}
+          </div>
+          
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-medium text-gray-800">Class *</label>
+            <select
+              className="w-full h-12 px-4 py-3 rounded-lg border border-gray-400 text-gray-900 bg-white focus:border-gray-900 focus:ring-1 focus:ring-gray-900 transition-all duration-200 text-base"
+              {...register("classId")}
+              defaultValue={data?.classId}
+            >
+              <option value="">Select a class</option>
+              {relatedData?.classes?.map((cls: { id: number; name: string; capacity?: number; _count: { students: number } }) => (
+                <option value={cls.id} key={cls.id}>
+                  {cls.name} ({cls._count.students}/{cls.capacity || 'N/A'})
+                </option>
+              )) || []}
+            </select>
+            {errors.classId?.message && (
+              <p className="text-xs text-red-500 font-medium">
+                {errors.classId.message.toString()}
+              </p>
+            )}
           </div>
         </div>
+      </div>
 
+      {/* Error/Success Messages */}
       {state.error && (
-        <span className="text-red-500 text-sm">
-          Something went wrong! Please check all required fields.
-        </span>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+          <span className="text-red-700 text-sm font-medium">
+            Something went wrong! Please check all required fields.
+          </span>
+        </div>
       )}
       
       {state.success && (
-        <span className="text-green-500 text-sm">Student {type === "create" ? "created" : "updated"} successfully!</span>
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+          <span className="text-green-700 text-sm font-medium">Student {type === "create" ? "created" : "updated"} successfully!</span>
+        </div>
       )}
       
-      <button 
-        type="submit" 
-        className="bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-md font-medium transition-colors"
-      >
-        {type === "create" ? "Create Student" : "Update Student"}
-      </button>
+      {/* Sticky Submit Button */}
+      <div className="sticky bottom-0 bg-white border-t border-gray-200 p-4 -mx-8 px-8">
+        <div className="flex justify-end">
+          <button 
+            type="submit" 
+            className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-semibold transition-all duration-200 shadow-md hover:shadow-lg"
+          >
+            {type === "create" ? "Create Student" : "Update Student"}
+          </button>
+        </div>
+      </div>
     </form>
   );
 };

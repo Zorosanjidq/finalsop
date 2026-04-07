@@ -5,14 +5,20 @@ import {
   ExamSchema,
   lessonSchema,
   LessonSchema,
+  parentSchema,
+  ParentSchema,
+  ResultSchema,
   StudentSchema,
   subjectSchema,
   SubjectSchema,
   teacherSchema,
   TeacherSchema,
+  attendanceSchema,
+  AttendanceSchema,
 } from "./formValidationSchemas";
 import prisma from "./prisma";
 import { clerkClient } from "@clerk/nextjs/server";
+import { sendTeacherCredentials } from "./email";
 
 type CurrentState = { success: boolean; error: boolean; message?: string };
 
@@ -29,6 +35,22 @@ export const getStudentRelatedData = async () => {
   } catch (error) {
     console.error("Error fetching student related data:", error);
     return { classes: [], grades: [] };
+  }
+};
+
+export const getTeacherRelatedData = async () => {
+  try {
+    const subjects = await prisma.subject.findMany({
+      select: { id: true, name: true },
+    });
+    const classes = await prisma.class.findMany({
+      select: { id: true, name: true },
+    });
+    
+    return { subjects, classes };
+  } catch (error) {
+    console.error("Error fetching teacher related data:", error);
+    return { subjects: [], classes: [] };
   }
 };
 
@@ -322,6 +344,22 @@ export const createTeacher = async (
     });
     console.log("Prisma teacher created successfully");
 
+    // Send email with credentials to teacher
+    if (data.email && data.email.trim() !== "") {
+      try {
+        console.log("Sending teacher credentials email...");
+        await sendTeacherCredentials({
+          email: data.email!,
+          username: data.username,
+          password: data.password || "N/A",
+        });
+        console.log("Teacher credentials email sent successfully");
+      } catch (emailError) {
+        console.error("Failed to send teacher credentials email:", emailError);
+        // Don't fail the teacher creation if email fails, just log it
+      }
+    }
+
     // revalidatePath("/list/teachers");
     console.log("=== CREATE TEACHER SERVER ACTION END ===");
     return { success: true, error: false, message: "Teacher created successfully" };
@@ -421,7 +459,7 @@ export const updateTeacher = async (
     if (data.password && data.password.trim() !== "") {
       console.log("Password provided for update");
       clerkUpdateData.password = data.password;
-      prismaUpdateData.password = data.password;
+      // Note: Password is NOT stored in Prisma, only in Clerk
     }
 
     // Update other fields only if they changed
@@ -494,8 +532,8 @@ export const updateTeacher = async (
     console.log("Clerk update data:", clerkUpdateData);
     console.log("Prisma update data:", prismaUpdateData);
 
-    // Update Clerk user if there are changes and it's a Clerk user ID
-    if (Object.keys(clerkUpdateData).length > 0 && data.id.startsWith("user_")) {
+    // Update Clerk user if there are changes
+    if (Object.keys(clerkUpdateData).length > 0 && (data.id.startsWith("user_") || data.id.startsWith("teacher_"))) {
       console.log("Updating Clerk user...");
       await clerkClient.users.updateUser(data.id, clerkUpdateData);
       console.log("Clerk user updated successfully");
@@ -800,7 +838,7 @@ export const updateStudent = async (
     if (data.password && data.password.trim() !== "") {
       console.log("Password provided for update");
       clerkUpdateData.password = data.password;
-      prismaUpdateData.password = data.password;
+      // Note: Password is NOT stored in Prisma, only in Clerk
     }
 
     // Update other fields only if they changed
@@ -1434,5 +1472,369 @@ export const deleteAnnouncement = async (
     console.log("=== DELETE ANNOUNCEMENT ERROR ===");
     console.log("Error:", err);
     return { success: false, error: true };
+  }
+};
+
+export const createParent = async (
+  currentState: CurrentState,
+  data: ParentSchema
+) => {
+  console.log("=== CREATE PARENT SERVER ACTION START ===");
+  console.log("Received data:", data);
+  
+  try {
+    console.log("Creating Prisma parent...");
+    const parent = await prisma.parent.create({
+      data: {
+        id: data.username, // Use username as ID since it's required and unique
+        username: data.username,
+        name: data.name,
+        surname: data.surname,
+        email: data.email || null,
+        phone: data.phone,
+        address: data.address,
+        students: data.students ? {
+          connect: data.students.map((studentId) => ({
+            id: studentId,
+          })),
+        } : undefined,
+      },
+    });
+    console.log("Prisma parent created successfully:", parent.id);
+
+    return { success: true, error: false, message: "Parent created successfully" };
+  } catch (err: any) {
+    console.log("=== CREATE PARENT ERROR ===");
+    console.log("Error:", err);
+    
+    // Handle specific Prisma errors
+    if (err.code === 'P2002') {
+      const target = err.meta?.target;
+      let errorMessage = "A record with this ";
+      if (Array.isArray(target)) {
+        errorMessage += target.join(" and ") + " already exists";
+      } else {
+        errorMessage += "value already exists";
+      }
+      console.log("Prisma constraint error:", errorMessage);
+      return { success: false, error: true, message: errorMessage };
+    }
+    
+    console.log("=== CREATE PARENT ERROR END ===");
+    return { success: false, error: true, message: "Failed to create parent. Please try again." };
+  }
+};
+
+export const updateParent = async (
+  currentState: CurrentState,
+  data: ParentSchema
+) => {
+  console.log("=== UPDATE PARENT SERVER ACTION START ===");
+  console.log("Received data:", data);
+  
+  if (!data.id) {
+    return { success: false, error: true, message: "Parent ID is required for update" };
+  }
+  
+  try {
+    console.log("Updating Prisma parent...");
+    const parent = await prisma.parent.update({
+      where: {
+        id: data.id,
+      },
+      data: {
+        username: data.username,
+        name: data.name,
+        surname: data.surname,
+        email: data.email || null,
+        phone: data.phone,
+        address: data.address,
+        students: data.students ? {
+          set: data.students.map((studentId) => ({
+            id: studentId,
+          })),
+        } : {
+          set: [],
+        },
+      },
+    });
+    console.log("Prisma parent updated successfully:", parent.id);
+
+    return { success: true, error: false, message: "Parent updated successfully" };
+  } catch (err: any) {
+    console.log("=== UPDATE PARENT ERROR ===");
+    console.log("Error:", err);
+    
+    // Handle specific Prisma errors
+    if (err.code === 'P2002') {
+      const target = err.meta?.target;
+      let errorMessage = "A record with this ";
+      if (Array.isArray(target)) {
+        errorMessage += target.join(" and ") + " already exists";
+      } else {
+        errorMessage += "value already exists";
+      }
+      console.log("Prisma constraint error:", errorMessage);
+      return { success: false, error: true, message: errorMessage };
+    }
+    
+    console.log("=== UPDATE PARENT ERROR END ===");
+    return { success: false, error: true, message: "Failed to update parent. Please try again." };
+  }
+};
+
+export const deleteParent = async (
+  currentState: CurrentState,
+  data: FormData
+) => {
+  const id = data.get("id") as string;
+  console.log("=== DELETE PARENT SERVER ACTION START ===");
+  console.log("Deleting parent with ID:", id);
+  
+  try {
+    await prisma.parent.delete({
+      where: {
+        id: id,
+      },
+    });
+
+    console.log("=== DELETE PARENT SUCCESS ===");
+    return { success: true, error: false };
+  } catch (err) {
+    console.log("=== DELETE PARENT ERROR ===");
+    console.log("Error:", err);
+    return { success: false, error: true };
+  }
+};
+
+export const createResult = async (
+  currentState: CurrentState,
+  data: ResultSchema
+) => {
+  console.log("=== CREATE RESULT SERVER ACTION START ===");
+  console.log("Received data:", data);
+  
+  try {
+    console.log("Creating Prisma result...");
+    const result = await prisma.result.create({
+      data: {
+        score: data.score,
+        studentId: data.studentId,
+        examId: data.examId,
+        assignmentId: data.assignmentId,
+      },
+    });
+    console.log("Prisma result created successfully:", result.id);
+    
+    console.log("=== CREATE RESULT SERVER ACTION END ===");
+    return { success: true, error: false, message: "Result created successfully" };
+  } catch (err) {
+    console.log("=== CREATE RESULT ERROR ===");
+    console.log("Error:", err);
+    return { success: false, error: true, message: "Failed to create result" };
+  }
+};
+
+export const updateResult = async (
+  currentState: CurrentState,
+  data: ResultSchema
+) => {
+  console.log("=== UPDATE RESULT SERVER ACTION START ===");
+  console.log("Received data:", data);
+  
+  if (!data.id) {
+    return { success: false, error: true, message: "Result ID is required for update" };
+  }
+  
+  try {
+    console.log("Updating Prisma result...");
+    const result = await prisma.result.update({
+      where: {
+        id: data.id,
+      },
+      data: {
+        score: data.score,
+        studentId: data.studentId,
+        examId: data.examId,
+        assignmentId: data.assignmentId,
+      },
+    });
+    console.log("Prisma result updated successfully:", result.id);
+    
+    console.log("=== UPDATE RESULT SERVER ACTION END ===");
+    return { success: true, error: false, message: "Result updated successfully" };
+  } catch (err) {
+    console.log("=== UPDATE RESULT ERROR ===");
+    console.log("Error:", err);
+    return { success: false, error: true, message: "Failed to update result" };
+  }
+};
+
+export const deleteResult = async (
+  currentState: CurrentState,
+  data: FormData
+) => {
+  console.log("=== DELETE RESULT SERVER ACTION START ===");
+  const id = data.get("id") as string;
+  
+  try {
+    console.log("Deleting Prisma result with ID:", id);
+    await prisma.result.delete({
+      where: {
+        id: parseInt(id),
+      },
+    });
+    
+    console.log("=== DELETE RESULT SUCCESS ===");
+    return { success: true, error: false };
+  } catch (err) {
+    console.log("=== DELETE RESULT ERROR ===");
+    console.log("Error:", err);
+    return { success: false, error: true };
+  }
+};
+
+export const createAttendance = async (
+  currentState: CurrentState,
+  data: AttendanceSchema
+) => {
+  console.log("=== CREATE ATTENDANCE SERVER ACTION START ===");
+  console.log("Received data:", data);
+  
+  if (!data.classId) {
+    return { success: false, error: true, message: "Class is required for attendance" };
+  }
+  
+  try {
+    // Find a default lesson for this class
+    let lessonId = data.lessonId;
+    if (!lessonId) {
+      const defaultLesson = await prisma.lesson.findFirst({
+        where: { classId: data.classId },
+        orderBy: { id: 'asc' }
+      });
+      
+      if (!defaultLesson) {
+        return { success: false, error: true, message: "No lessons found for this class. Please create a lesson first." };
+      }
+      
+      lessonId = defaultLesson.id;
+      console.log("Using default lesson:", lessonId);
+    }
+    
+    console.log("Creating Prisma attendance...");
+    const attendance = await prisma.attendance.create({
+      data: {
+        date: new Date(data.date),
+        present: data.present,
+        studentId: data.studentId,
+        lessonId: lessonId,
+      },
+    });
+    console.log("Prisma attendance created successfully:", attendance.id);
+    
+    console.log("=== CREATE ATTENDANCE SERVER ACTION END ===");
+    return { success: true, error: false, message: "Attendance created successfully" };
+  } catch (err) {
+    console.log("=== CREATE ATTENDANCE ERROR ===");
+    console.log("Error:", err);
+    return { success: false, error: true, message: "Failed to create attendance" };
+  }
+};
+
+export const updateAttendance = async (
+  currentState: CurrentState,
+  data: AttendanceSchema
+) => {
+  console.log("=== UPDATE ATTENDANCE SERVER ACTION START ===");
+  console.log("Received data:", data);
+  
+  if (!data.id) {
+    return { success: false, error: true, message: "Attendance ID is required for update" };
+  }
+  
+  try {
+    // Get existing attendance to preserve lessonId if not provided
+    const existingAttendance = await prisma.attendance.findUnique({
+      where: { id: data.id }
+    });
+    
+    if (!existingAttendance) {
+      return { success: false, error: true, message: "Attendance record not found" };
+    }
+    
+    // Use existing lessonId if not provided in update data
+    const lessonId = data.lessonId || existingAttendance.lessonId;
+    
+    console.log("Updating Prisma attendance...");
+    const attendance = await prisma.attendance.update({
+      where: {
+        id: data.id,
+      },
+      data: {
+        date: new Date(data.date),
+        present: data.present,
+        studentId: data.studentId,
+        lessonId: lessonId,
+      },
+    });
+    console.log("Prisma attendance updated successfully:", attendance.id);
+    
+    console.log("=== UPDATE ATTENDANCE SERVER ACTION END ===");
+    return { success: true, error: false, message: "Attendance updated successfully" };
+  } catch (err) {
+    console.log("=== UPDATE ATTENDANCE ERROR ===");
+    console.log("Error:", err);
+    return { success: false, error: true, message: "Failed to update attendance" };
+  }
+};
+
+export const deleteAttendance = async (
+  currentState: CurrentState,
+  data: FormData
+) => {
+  console.log("=== DELETE ATTENDANCE SERVER ACTION START ===");
+  const id = data.get("id") as string;
+  
+  try {
+    console.log("Deleting Prisma attendance with ID:", id);
+    await prisma.attendance.delete({
+      where: {
+        id: parseInt(id),
+      },
+    });
+    console.log("Prisma attendance deleted successfully");
+    
+    console.log("=== DELETE ATTENDANCE SERVER ACTION END ===");
+    return { success: true, error: false, message: "Attendance deleted successfully" };
+  } catch (err) {
+    console.log("=== DELETE ATTENDANCE ERROR ===");
+    console.log("Error:", err);
+    return { success: false, error: true, message: "Failed to delete attendance" };
+  }
+};
+
+export const deleteAssignment = async (
+  currentState: CurrentState,
+  data: FormData
+) => {
+  console.log("=== DELETE ASSIGNMENT SERVER ACTION START ===");
+  const id = data.get("id") as string;
+  
+  try {
+    console.log("Deleting Prisma assignment with ID:", id);
+    await prisma.assignment.delete({
+      where: {
+        id: parseInt(id),
+      },
+    });
+    console.log("Prisma assignment deleted successfully");
+    
+    console.log("=== DELETE ASSIGNMENT SERVER ACTION END ===");
+    return { success: true, error: false, message: "Assignment deleted successfully" };
+  } catch (err) {
+    console.log("=== DELETE ASSIGNMENT ERROR ===");
+    console.log("Error:", err);
+    return { success: false, error: true, message: "Failed to delete assignment" };
   }
 };

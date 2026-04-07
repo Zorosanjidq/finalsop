@@ -4,11 +4,15 @@ import {
   deleteClass,
   deleteExam,
   deleteLesson,
+  deleteParent,
   deleteStudent,
   deleteSubject,
   deleteTeacher,
   deleteEvent,
   deleteAnnouncement,
+  deleteResult,
+  deleteAttendance,
+  deleteAssignment,
 } from "@/lib/actions";
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -17,6 +21,7 @@ import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { useFormState } from "react-dom";
 import { toast } from "react-toastify";
 import { FormContainerProps } from "./FormContainer";
+import { Trash2 } from "lucide-react";
 
 const deleteActionMap = {
   subject: deleteSubject,
@@ -25,11 +30,11 @@ const deleteActionMap = {
   teacher: deleteTeacher,
   student: deleteStudent,
   exam: deleteExam,
+  parent: deleteParent,
   // TODO: OTHER DELETE ACTIONS
-  parent: deleteSubject,
-  assignment: deleteSubject,
-  result: deleteSubject,
-  attendance: deleteSubject,
+  assignment: deleteAssignment,
+  result: deleteResult,
+  attendance: deleteAttendance,
   event: deleteEvent,
   announcement: deleteAnnouncement,
 };
@@ -68,6 +73,18 @@ const EventForm = dynamic(() => import("./forms/EventForm"), {
 });
 const AnnouncementForm = dynamic(() => import("./forms/AnnouncementForm"), {
   loading: () => <h1>Loading Announcement Form...</h1>,
+});
+const ParentForm = dynamic(() => import("./forms/ParentForm"), {
+  loading: () => <h1>Loading Parent Form...</h1>,
+});
+const ResultForm = dynamic(() => import("./forms/ResultForm"), {
+  loading: () => <h1>Loading Result Form...</h1>,
+});
+const AttendanceForm = dynamic(() => import("./forms/AttendanceForm"), {
+  loading: () => <h1>Loading Attendance Form...</h1>,
+});
+const AssignmentForm = dynamic(() => import("./forms/AssignmentForm"), {
+  loading: () => <h1>Loading Assignment Form...</h1>,
 });
 // TODO: OTHER FORMS
 
@@ -143,6 +160,77 @@ const forms: {
       relatedData={relatedData}
     />
   ),
+  assignment: (setOpen, type, data, relatedData) => (
+    <AssignmentForm
+      type={type}
+      data={data}
+      setOpen={setOpen}
+      relatedData={relatedData}
+    />
+  ),
+  parent: (setOpen, type, data, relatedData) => {
+    try {
+      console.log("=== RENDERING PARENT FORM ===");
+      console.log("Parent form props:", { type, data, relatedData });
+      return (
+        <ParentForm
+          type={type}
+          data={data}
+          closeModal={() => setOpen(false)}
+          relatedData={relatedData}
+        />
+      );
+    } catch (error) {
+      console.error("Error rendering parent form:", error);
+      return (
+        <div className="p-4 text-red-500">
+          Error loading parent form. Please check console for details.
+        </div>
+      );
+    }
+  },
+  result: (setOpen, type, data, relatedData) => {
+    try {
+      console.log("=== RENDERING RESULT FORM ===");
+      console.log("Result form props:", { type, data, relatedData });
+      return (
+        <ResultForm
+          type={type}
+          data={data}
+          closeModal={() => setOpen(false)}
+          relatedData={relatedData}
+        />
+      );
+    } catch (error) {
+      console.error("Error rendering result form:", error);
+      return (
+        <div className="p-4 text-red-500">
+          Error loading result form. Please check console for details.
+        </div>
+      );
+    }
+  },
+  attendance: (setOpen, type, data, relatedData) => {
+    try {
+      console.log("=== RENDERING ATTENDANCE FORM ===");
+      console.log("Attendance form props:", { type, data, relatedData });
+      return (
+        <AttendanceForm
+          type={type}
+          data={data}
+          closeModal={() => setOpen(false)}
+          relatedData={relatedData}
+        />
+      );
+    } catch (error) {
+      console.error("Error rendering attendance form:", error);
+      return (
+        <div className="p-4 text-red-500">
+          Error loading attendance form. Please check console for details.
+        </div>
+      );
+    }
+  },
   // TODO OTHER LIST ITEMS
 };
 
@@ -153,6 +241,13 @@ const FormModal = ({
   id,
   relatedData,
 }: FormContainerProps & { relatedData?: any }) => {
+  console.log("=== FORM MODAL INIT DEBUG ===");
+  console.log("Table:", table);
+  console.log("Type:", type);
+  console.log("Data:", data);
+  console.log("ID:", id);
+  console.log("=== FORM MODAL INIT DEBUG END ===");
+  
   const size = type === "create" ? "w-8 h-8" : "w-7 h-7";
   const bgColor =
     type === "create"
@@ -209,7 +304,7 @@ const FormModal = ({
         setOpen(false);
         router.refresh();
       }
-    }, [state, router]);
+    }, [router]);
 
     return type === "delete" && id ? (
       <form 
@@ -226,12 +321,13 @@ const FormModal = ({
         </span>
         <button 
           type="submit" 
-          className="bg-red-700 text-white py-2 px-4 rounded-md border-none w-max self-center"
+          className="bg-red-700 text-white py-2 px-4 rounded-md border-none w-max self-center flex items-center gap-2"
           onClick={(e) => {
             console.log("Delete button clicked!");
             console.log("ID being deleted:", id);
           }}
         >
+          <Trash2 size={16} />
           Delete
         </button>
       </form>
@@ -252,9 +348,19 @@ const FormModal = ({
     <>
       <button
         className={`${size} flex items-center justify-center rounded-full ${bgColor}`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          console.log("=== FORM MODAL BUTTON CLICKED ===");
+          console.log("Table:", table);
+          console.log("Type:", type);
+          console.log("Button should open modal");
+          setOpen(true);
+        }}
       >
-        <Image src={`/${type}.png`} alt="" width={16} height={16} />
+        {type === "delete" ? (
+          <Trash2 size={16} className="text-white" />
+        ) : (
+          <Image src={`/${type}.png`} alt="" width={16} height={16} />
+        )}
       </button>
       {open && (
         <div 
@@ -262,7 +368,7 @@ const FormModal = ({
           onClick={() => setOpen(false)}
         >
           <div 
-            className="bg-white p-6 rounded-md relative w-[90%] md:w-[70%] lg:w-[60%] xl:w-[50%] 2xl:w-[40%] max-h-[90vh] overflow-y-auto"
+            className="bg-white p-8 rounded-xl relative w-[95%] md:w-[85%] lg:w-[75%] xl:w-[65%] 2xl:w-[55%] max-h-[90vh] overflow-y-auto mx-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close button */}

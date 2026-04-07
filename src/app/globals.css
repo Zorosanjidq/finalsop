@@ -2,6 +2,85 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Print-friendly styles */
+@media print {
+  /* Ensure high contrast and readability */
+  body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color: #000 !important;
+    background: #fff !important;
+  }
+
+  /* Hide sidebar and navigation when printing */
+  .sidebar,
+  nav,
+  .navbar {
+    display: none !important;
+  }
+
+  /* Ensure main content takes full width */
+  .main-content {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 20px !important;
+  }
+
+  /* Ensure cards have proper borders and backgrounds */
+  .bg-white {
+    background: #fff !important;
+    border: 1px solid #000 !important;
+  }
+
+  /* Ensure text is readable */
+  .text-gray-900,
+  .text-gray-800,
+  .text-gray-700 {
+    color: #000 !important;
+  }
+
+  .text-gray-600,
+  .text-gray-500 {
+    color: #333 !important;
+  }
+
+  /* Ensure colored elements remain visible */
+  .bg-primary-600 {
+    background: #2563eb !important;
+    color: #fff !important;
+  }
+
+  .bg-secondary-600 {
+    background: #16a34a !important;
+    color: #fff !important;
+  }
+
+  .bg-danger-600 {
+    background: #dc2626 !important;
+    color: #fff !important;
+  }
+
+  .bg-accent-600 {
+    background: #eab308 !important;
+    color: #000 !important;
+  }
+
+  /* Remove shadows and transitions for printing */
+  * {
+    box-shadow: none !important;
+    transition: none !important;
+  }
+
+  /* Ensure proper page breaks */
+  .page-break {
+    page-break-before: always;
+  }
+
+  .no-break {
+    page-break-inside: avoid;
+  }
+}
+
 .react-calendar {
   width: 100% !important;
   border: none !important;
@@ -102,7 +181,7 @@
   background-color: #fdf2fb !important;
 }
 
-.rbc-event-label{
+.rbc-event-label {
   color: gray !important;
   margin-bottom: 5px;
 }

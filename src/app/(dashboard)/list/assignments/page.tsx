@@ -1,3 +1,4 @@
+import FormContainer from "@/components/FormContainer";
 import FormModal from "@/components/FormModal";
 import Pagination from "@/components/Pagination";
 import Table from "@/components/Table";
@@ -7,6 +8,10 @@ import { ITEM_PER_PAGE } from "@/lib/settings";
 import { Assignment, Class, Prisma, Subject, Teacher } from "@prisma/client";
 import Image from "next/image";
 import { auth } from "@clerk/nextjs/server";
+import {
+  getTeacherIdFromClerkUserId,
+  getStudentIdFromClerkUserId,
+} from "@/lib/userMapping";
 
 type AssignmentList = Assignment & {
   lesson: {
@@ -21,20 +26,49 @@ const AssignmentListPage = async ({
 }: {
   searchParams: { [key: string]: string | undefined };
 }) => {
-
   const { userId, sessionClaims } = auth();
-  const role = (sessionClaims?.metadata as { role?: string })?.role;
-  const currentUserId = userId;
-  
-  
+  let role = (sessionClaims?.metadata as { role?: string })?.role;
+
+  // Try to get role from publicMetadata if not found in sessionClaims
+  if (!role && userId) {
+    try {
+      const { clerkClient } = await import("@clerk/nextjs/server");
+      const user = await clerkClient.users.getUser(userId);
+      role = user.publicMetadata.role as string;
+    } catch (error) {
+      console.log("Error getting user role from publicMetadata:", error);
+    }
+  }
+
+  // Get mapped teacher ID for teachers, student ID for students, otherwise use Clerk user ID
+  let currentUserId = userId;
+  if (role === "teacher") {
+    currentUserId = getTeacherIdFromClerkUserId(userId!) || userId;
+  } else if (role === "student") {
+    currentUserId = getStudentIdFromClerkUserId(userId!) || userId;
+  }
+
+  console.log("=== ASSIGNMENTS PAGE DEBUG ===");
+  console.log("Role:", role);
+  console.log("Original userId:", userId);
+  console.log("Mapped currentUserId:", currentUserId);
+  console.log("=== END ASSIGNMENTS PAGE DEBUG ===");
+
   const columns = [
     {
-      header: "Subject Name",
+      header: "Title",
+      accessor: "title",
+      className: "w-1/4 font-medium",
+    },
+    {
+      header: "Subject",
       accessor: "name",
+      className: "hidden md:table-cell",
     },
     {
       header: "Class",
       accessor: "class",
+      className: "hidden md:table-cell",
     },
     {
       header: "Teacher",
@@ -55,32 +89,57 @@ const AssignmentListPage = async ({
         ]
       : []),
   ];
-  
-  const renderRow = (item: AssignmentList) => (
-    <tr
-      key={item.id}
-      className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
-    >
-      <td className="flex items-center gap-4 p-4">{item.lesson?.subject?.name ?? "N/A"}</td>
-      <td>{item.lesson?.class?.name ?? "N/A"}</td>
-      <td className="hidden md:table-cell">
-        {item.lesson?.teacher?.name + " " + (item.lesson?.teacher?.surname ?? "")}
-      </td>
-      <td className="hidden md:table-cell">
-        {new Intl.DateTimeFormat("en-US").format(item.dueDate)}
-      </td>
-      <td>
-        <div className="flex items-center gap-2">
-          {(role === "admin" || role === "teacher") && (
-            <>
-              <FormModal table="assignment" type="update" data={item} />
-              <FormModal table="assignment" type="delete" id={item.id} />
-            </>
-          )}
-        </div>
-      </td>
-    </tr>
-  );
+
+  const renderRow = (item: AssignmentList) => {
+    return (
+      <tr
+        key={item.id}
+        className="border-b border-gray-200 even:bg-slate-50 text-sm hover:bg-lamaPurpleLight"
+      >
+        <td className="w-1/4 p-4 font-medium text-gray-600">{item.title}</td>
+        <td className="hidden md:table-cell p-4">
+          <div className="flex items-center gap-2">
+            <span className="text-gray-900">
+              {item.lesson?.subject?.name ?? "N/A"}
+            </span>
+          </div>
+        </td>
+        <td className="hidden md:table-cell p-4 ">
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">
+              {item.lesson?.class?.name ?? "N/A"}
+            </span>
+          </div>
+        </td>
+        <td className="hidden md:table-cell p-4">
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">
+              {item.lesson?.teacher?.name +
+                " " +
+                (item.lesson?.teacher?.surname ?? "")}
+            </span>
+          </div>
+        </td>
+        <td className="hidden md:table-cell p-4">
+          <div className="flex items-center gap-2">
+            <span className="text-gray-600">
+              {new Intl.DateTimeFormat("en-US").format(item.dueDate)}
+            </span>
+          </div>
+        </td>
+        <td>
+          <div className="flex items-center justify-normal gap-1 p-3">
+            {(role === "admin" || role === "teacher") && (
+              <div className="flex gap-1">
+                <FormContainer table="assignment" type="update" data={item} />
+                <FormModal table="assignment" type="delete" id={item.id} />
+              </div>
+            )}
+          </div>
+        </td>
+      </tr>
+    );
+  };
 
   const { page, ...queryParams } = searchParams;
 
@@ -178,10 +237,9 @@ const AssignmentListPage = async ({
             <button className="w-8 h-8 flex items-center justify-center rounded-full bg-lamaYellow">
               <Image src="/sort.png" alt="" width={14} height={14} />
             </button>
-            {role === "admin" ||
-              (role === "teacher" && (
-                <FormModal table="assignment" type="create" />
-              ))}
+            {(role === "admin" || role === "teacher") && (
+              <FormContainer table="assignment" type="create" />
+            )}
           </div>
         </div>
       </div>

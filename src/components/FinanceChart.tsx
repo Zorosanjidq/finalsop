@@ -81,9 +81,9 @@ const FinanceChart = () => {
   const netProfit = totalIncome - totalExpense;
 
   return (
-    <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl w-full h-full p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col">
-      <div className="flex justify-between items-center mb-2">
-        <h1 className="text-lg font-bold text-gray-800">Finance Overview</h1>
+    <div className="bg-white rounded-xl shadow-md border border-gray-200 w-full h-full p-5 hover:shadow-lg transition-all duration-200 flex flex-col">
+      <div className="flex justify-between items-center mb-4">
+        <h1 className="text-lg font-bold text-gray-900">Finance Overview</h1>
         <Image src="/moreDark.png" alt="" width={20} height={20} className="cursor-pointer hover:opacity-80" />
       </div>
       <div className="flex-1">
@@ -103,15 +103,15 @@ const FinanceChart = () => {
             <XAxis
               dataKey="name"
               axisLine={false}
-              tick={{ fill: "#374151", fontSize: 12 }}
+              tick={{ fill: "#6b7280", fontSize: 12 }}
               tickLine={false}
               tickMargin={10}
             />
-            <YAxis axisLine={false} tick={{ fill: "#374151", fontSize: 12 }} tickLine={false}  tickMargin={20}/>
+            <YAxis axisLine={false} tick={{ fill: "#6b7280", fontSize: 12 }} tickLine={false}  tickMargin={20}/>
             <Tooltip 
               contentStyle={{ 
-                borderRadius: "12px", 
-                borderColor: "#e5e7eb",
+                borderRadius: "8px", 
+                borderColor: "#d1d5db",
                 backgroundColor: "#ffffff",
                 boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)"
               }}
@@ -124,34 +124,34 @@ const FinanceChart = () => {
             <Line
               type="monotone"
               dataKey="income"
-              stroke="#3b82f6"
+              stroke="#2563eb"
               strokeWidth={3}
-              dot={{ fill: "#3b82f6", r: 4 }}
+              dot={{ fill: "#2563eb", r: 4 }}
               activeDot={{ r: 6 }}
             />
             <Line 
               type="monotone" 
               dataKey="expense" 
-              stroke="#8b5cf6"
+              stroke="#dc2626"
               strokeWidth={3}
-              dot={{ fill: "#8b5cf6", r: 4 }}
+              dot={{ fill: "#dc2626", r: 4 }}
               activeDot={{ r: 6 }}
             />
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <div className="grid grid-cols-3 gap-4 mt-2 text-center">
+      <div className="grid grid-cols-3 gap-4 mt-4 text-center">
         <div>
-          <p className="text-xs text-gray-500">Income</p>
-          <p className="text-sm font-bold text-green-600">${totalIncome.toLocaleString()}</p>
+          <p className="text-xs text-gray-600 font-medium">Income</p>
+          <p className="text-sm font-bold text-secondary-600">${totalIncome.toLocaleString()}</p>
         </div>
         <div>
-          <p className="text-xs text-gray-500">Expenses</p>
-          <p className="text-sm font-bold text-red-600">${totalExpense.toLocaleString()}</p>
+          <p className="text-xs text-gray-600 font-medium">Expenses</p>
+          <p className="text-sm font-bold text-danger-600">${totalExpense.toLocaleString()}</p>
         </div>
         <div>
-          <p className="text-xs text-gray-500">Net</p>
-          <p className={`text-sm font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+          <p className="text-xs text-gray-600 font-medium">Net</p>
+          <p className={`text-sm font-bold ${netProfit >= 0 ? 'text-secondary-600' : 'text-danger-600'}`}>
             ${netProfit.toLocaleString()}
           </p>
         </div>

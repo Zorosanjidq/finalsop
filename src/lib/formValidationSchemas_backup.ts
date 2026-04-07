@@ -102,24 +102,3 @@ export const studentSchema = z.object({
 });
 
 export type StudentSchema = z.infer<typeof studentSchema>;
-
-export const lessonSchema = z.object({
-  id: z.coerce.number().optional(),
-  name: z.string().min(1, { message: "Lesson name is required!" }),
-  day: z.enum(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"], { message: "Day is required!" }),
-  timeSlot: z.enum([
-    "PERIOD_1_8_00_9_00", 
-    "PERIOD_2_9_00_10_00", 
-    "PERIOD_3_10_00_11_00", 
-    "PERIOD_4_11_00_12_00", 
-    "PERIOD_5_12_00_13_00", 
-    "PERIOD_6_13_00_14_00", 
-    "PERIOD_7_14_00_15_00", 
-    "PERIOD_8_15_00_16_00"
-  ], { message: "Time slot is required!" }),
-  subjectId: z.coerce.number().min(1, { message: "Subject is required!" }),
-  classId: z.coerce.number().min(1, { message: "Class is required!" }),
-  teacherId: z.string().min(1, { message: "Teacher is required!" }),
-});
-
-export type LessonSchema = z.infer<typeof lessonSchema>;
